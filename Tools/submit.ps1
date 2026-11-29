@@ -2,6 +2,7 @@
     [Parameter(Mandatory)][string]$Message,
     [switch]$NoPush
 )
+if ($Message -match '[^\x00-\x7F]') { Write-Host 'ERROR: use an English (ASCII) message.'; exit 1 }
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Set-Location (Split-Path $PSScriptRoot -Parent)
