@@ -1,0 +1,21 @@
+# Default: ignore everything
+/*
+
+# Root files
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/.vsconfig
+!/*.uproject
+
+# Public folders
+!/Source/
+!/Config/
+!/Docs/
+!/Tools/
+
+# Data: CSV only
+!/Data/
+/Data/**
+!/Data/**/
+!/Data/**/*.csv
