@@ -1,0 +1,7 @@
+sandbox_mode = "workspace-write"
+
+[sandbox_workspace_write]
+network_access = false
+
+[shell_environment_policy]
+set = { P4TICKETS = "NUL", P4USER = "codex-blocked", GIT_TERMINAL_PROMPT = "0", CODEX_SANDBOXED = "1" }

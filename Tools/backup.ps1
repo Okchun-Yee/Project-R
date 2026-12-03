@@ -1,6 +1,11 @@
-﻿$P4Root = 'E:\P4Server'
-$P4D    = 'C:\Program Files\Perforce\Server\p4d.exe'
-$Dest   = 'C:\P4Backup'
+﻿# Local paths come from user environment variables, not from this public file (AGENTS.md section 2).
+$P4Root = $env:PROJECTR_P4ROOT
+$P4D    = $env:PROJECTR_P4D
+$Dest   = $env:PROJECTR_BACKUP_DEST
+if (-not $P4Root -or -not $P4D -or -not $Dest) {
+    Write-Host 'ERROR: set PROJECTR_P4ROOT, PROJECTR_P4D, PROJECTR_BACKUP_DEST (user environment variables).'
+    exit 1
+}
 $Log    = Join-Path $Dest 'backup.log'
 
 New-Item -ItemType Directory -Force -Path $Dest | Out-Null

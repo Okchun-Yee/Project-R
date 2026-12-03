@@ -1,0 +1,59 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(p4 submit:*)",
+      "Bash(p4 obliterate:*)",
+      "Bash(p4 delete:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(*submit.ps1*)",
+      "Bash(*backup.ps1*)",
+      "PowerShell(p4 submit:*)",
+      "PowerShell(p4 obliterate:*)",
+      "PowerShell(p4 delete:*)",
+      "PowerShell(git commit:*)",
+      "PowerShell(git push:*)",
+      "PowerShell(*submit.ps1*)",
+      "PowerShell(*backup.ps1*)"
+    ],
+    "ask": [
+      "Bash(p4 revert:*)",
+      "PowerShell(p4 revert:*)"
+    ],
+    "allow": [
+      "Bash(p4 edit:*)",
+      "Bash(p4 add:*)",
+      "Bash(p4 diff:*)",
+      "Bash(p4 opened:*)",
+      "Bash(p4 status:*)",
+      "Bash(p4 reconcile -n:*)",
+      "Bash(*build.ps1*)",
+      "PowerShell(p4 edit:*)",
+      "PowerShell(p4 add:*)",
+      "PowerShell(p4 diff:*)",
+      "PowerShell(p4 opened:*)",
+      "PowerShell(p4 status:*)",
+      "PowerShell(p4 reconcile -n:*)",
+      "PowerShell(*build.ps1*)",
+      "mcp__unreal-mcp__list_toolsets",
+      "mcp__unreal-mcp__describe_toolset",
+      "mcp__unreal-mcp__call_tool"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__unreal-mcp__call_tool",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \"$CLAUDE_PROJECT_DIR/.claude/hooks/unreal-mcp-guard.ps1\" || { rc=$?; [ $rc -eq 2 ] || echo \"unreal-mcp-guard failed to run (exit $rc); denying\" >&2; exit 2; }"
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "unity@unity-agent-plugin": false
+  }
+}

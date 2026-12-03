@@ -19,3 +19,15 @@
 /Data/**
 !/Data/**/
 !/Data/**/*.csv
+
+# Harness files (AGENTS.md section 1)
+!/AGENTS.md
+!/CLAUDE.md
+!/.mcp.json
+!/.editorconfig
+!/.claude/
+/.claude/settings.local.json
+!/.codex/
+
+# Docs: delegation task files are local only
+/Docs/Tasks/

@@ -1,4 +1,4 @@
-﻿# Project-R
+# Project-R
 
 Unreal Engine 5.8 C++ roguelike (personal project).
 

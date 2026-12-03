@@ -1,0 +1,22 @@
+{
+  "_comment": "Allowlist for mcp__unreal-mcp__call_tool (AGENTS.md section 9). Entries are case-insensitive wildcard patterns matched against toolset_name exactly as list_toolsets prints it. deniedTools are matched against '<toolset>.<tool>' and win over everything. Edit only by developer decision.",
+  "allowedToolsets": [
+    "EditorToolset.*",
+    "editor_toolset.toolsets.*",
+    "AutomationTestToolset.*",
+    "state_tree_toolset.*",
+    "aimodule_toolset.*",
+    "GameplayTagsToolset.*",
+    "UMGToolSet.*",
+    "AIAssistant.*"
+  ],
+  "readOnlyToolsets": {
+    "ConfigSettingsToolset.*": [
+      "Get*",
+      "List*"
+    ]
+  },
+  "deniedTools": [
+    "*ProgrammaticToolset*"
+  ]
+}
