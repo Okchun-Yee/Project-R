@@ -6,7 +6,7 @@
 > Rules created by the developer carry a date: `(User Decision: YYYY-MM-DD)`.
 > Tool behavior verified on this machine carries `(verified YYYY-MM-DD, <tool> <version>)`.
 
-Status: v0.3 (2026-12-03). Sections marked `TBD` are intentionally empty until decided.
+Status: v0.4 (2026-12-03). Sections marked `TBD` are intentionally empty until decided.
 Sections are tagged **[Common]** (everyone) or **[Codex only]** (the implementer sub-agent).
 
 ---
@@ -126,14 +126,17 @@ Only **one** delegated task is open at a time, because `--resume` continues the 
 
 - Record the highest tier reached. Work that needs T3 stays **Awaiting QA** until the developer confirms. Do not mark the Notion item `작업완료` while Awaiting QA.
 - `Tools/build.ps1` refuses to run while Live Coding is active, because UBT then exits with code 6 and builds nothing. (verified 2026-12-03, UE 5.8.4)
+- Codex can run Tier 1 inside its sandbox: `Tools/build.ps1` moves the UBT log and UBA storage into the project when `CODEX_SANDBOXED` is set. (verified 2026-12-03, UE 5.8.4, codex-plugin-cc 1.0.6)
 
 ## 9. Unreal Editor Access [Common]
 
 - unreal-mcp runs in tool-search mode (`list_toolsets` / `describe_toolset` / `call_tool`). Registering all tools up front costs about 300k tokens and is not used. (verified 2026-12-03, UE 5.8.4)
 - The MCP server starts automatically with the editor (`bAutoStartServer=true`, per-user setting). (User Decision: 2026-12-03)
-- Every `call_tool` passes through the PreToolUse hook `.claude/hooks/unreal-mcp-guard.ps1`. The hook is an **allowlist**: toolsets not listed in `.claude/hooks/unreal-mcp-allowlist.json` are denied, and input it cannot parse is denied.
+- Every `call_tool` passes through the PreToolUse hook `.claude/hooks/unreal-mcp-guard.ps1`. The hook is an **allowlist**: toolsets that match no pattern in `.claude/hooks/unreal-mcp-allowlist.json` are denied, and input it cannot parse is denied. Patterns are case-insensitive wildcards matched against `toolset_name` exactly as `list_toolsets` prints it.
+- Claude Code runs the hook command through Git Bash. The command wraps PowerShell so that any exit code other than 0 becomes a deny (fail-closed). Do not change the hook command without re-testing a denied call. (verified 2026-12-03, Claude Code on Windows)
 - `ProgrammaticToolset.execute_tool_script` is always denied, because it can call other tools and bypass per-tool rules. (User Decision: 2026-12-03)
-- Enabled toolsets (User Decision: 2026-12-03): EditorToolset, AutomationTest, StateTree, AIModule, GameplayTags, UMG, AIAssistant, ConfigSettings (read-only). Add others (for example Niagara, animation, PCG) only by a developer decision that updates the allowlist file.
+- Enabled toolsets (User Decision: 2026-12-03): EditorToolset, AutomationTest, StateTree, AIModule, GameplayTags, UMG, AIAssistant, ConfigSettings (read-only: `Get*`, `List*`). `ProjectR.uproject` enables only these toolset plugins. Add others (for example Niagara, animation, PCG) only by a developer decision that updates both the `.uproject` and the allowlist file.
+- The engine lists `FabToolset` and `ToolsetRegistry.AgentSkillToolset` regardless of the project plugin list. They are not on the allowlist and stay denied. (verified 2026-12-03, UE 5.8.4)
 - If the hook denies a call, do not retry it through another toolset or tool. Report it.
 
 ## 10. Review Blind Spots [Common]
