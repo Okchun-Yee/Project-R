@@ -18,6 +18,7 @@ AProjectRPlayerController::AProjectRPlayerController()
 {
 	bIsTouch = false;
 	bMoveToMouseCursor = false;
+	ShortPressThreshold = 0.5f;   // presses shorter than this use path move
 
 	// create the path following comp
 	PathFollowingComponent = CreateDefaultSubobject<UPathFollowingComponent>(TEXT("Path Following Component"));
@@ -57,11 +58,29 @@ void AProjectRPlayerController::SetupInputComponent()
 			EnhancedInputComponent->BindAction(SetDestinationTouchAction, ETriggerEvent::Triggered, this, &AProjectRPlayerController::OnTouchTriggered);
 			EnhancedInputComponent->BindAction(SetDestinationTouchAction, ETriggerEvent::Completed, this, &AProjectRPlayerController::OnTouchReleased);
 			EnhancedInputComponent->BindAction(SetDestinationTouchAction, ETriggerEvent::Canceled, this, &AProjectRPlayerController::OnTouchReleased);
+
+			if (CameraZoomAction)
+			{
+				EnhancedInputComponent->BindAction(CameraZoomAction, ETriggerEvent::Triggered, this, &AProjectRPlayerController::OnCameraZoomTriggered);
+			}
+			else
+			{
+				UE_LOG(LogProjectR, Warning, TEXT("'%s' has no CameraZoomAction assigned; camera zoom input is disabled."), *GetNameSafe(this));
+			}
 		}
 		else
 		{
 			UE_LOG(LogProjectR, Error, TEXT("'%s' Failed to find an Enhanced Input Component! This template is built to use the Enhanced Input system. If you intend to use the legacy system, then you will need to update this C++ file."), *GetNameSafe(this));
 		}
+	}
+}
+
+void AProjectRPlayerController::OnCameraZoomTriggered(const FInputActionValue& Value)
+{
+	// Named to avoid shadowing AController::Character (C4458 is an error in UE builds).
+	if (AProjectRCharacter* ProjectRCharacter = Cast<AProjectRCharacter>(GetPawn()))
+	{
+		ProjectRCharacter->AddZoomInput(Value.Get<float>());
 	}
 }
 

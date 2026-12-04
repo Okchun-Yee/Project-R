@@ -27,6 +27,15 @@ AProjectRCharacter::AProjectRCharacter()
 	GetCharacterMovement()->bConstrainToPlane = true;
 	GetCharacterMovement()->bSnapToPlaneAtStart = true;
 
+	// non-zero acceleration and plays the locomotion animation. (Short Click Defense)
+	GetCharacterMovement()->MaxAcceleration = 1024.f;
+	if (FNavMovementProperties* NavMovementProperties = GetCharacterMovement()->GetNavMovementProperties())
+	{
+		NavMovementProperties->bUseAccelerationForPaths = true;
+		NavMovementProperties->bUseFixedBrakingDistanceForPaths = true;
+		NavMovementProperties->FixedPathBrakingDistance = 200.f;
+	}
+
 	// Create the camera boom component
 	CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
 
@@ -51,12 +60,22 @@ void AProjectRCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// stub
+	// Read the component so Blueprint overrides of the starting arm length are respected.
+	TargetZoomLength = FMath::Clamp(CameraBoom->TargetArmLength, MinZoomLength, MaxZoomLength);
+	CameraBoom->TargetArmLength = TargetZoomLength;
 }
 
 void AProjectRCharacter::Tick(float DeltaSeconds)
 {
-    Super::Tick(DeltaSeconds);
+	Super::Tick(DeltaSeconds);
 
-	// stub
+	if (!FMath::IsNearlyEqual(CameraBoom->TargetArmLength, TargetZoomLength))
+	{
+		CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, TargetZoomLength, DeltaSeconds, ZoomInterpSpeed);
+	}
+}
+
+void AProjectRCharacter::AddZoomInput(float AxisValue)
+{
+	TargetZoomLength = FMath::Clamp(TargetZoomLength - AxisValue * ZoomStep, MinZoomLength, MaxZoomLength);
 }

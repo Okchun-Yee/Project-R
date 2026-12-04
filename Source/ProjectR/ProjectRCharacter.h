@@ -27,6 +27,21 @@ private:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<USpringArmComponent> CameraBoom;
 
+	/** Camera arm length limits and mouse wheel tuning */
+	UPROPERTY(EditAnywhere, Category="Camera|Zoom", meta = (ClampMin = "0.0"))
+	float MinZoomLength = 400.f;
+
+	UPROPERTY(EditAnywhere, Category="Camera|Zoom", meta = (ClampMin = "0.0"))
+	float MaxZoomLength = 1500.f;
+
+	UPROPERTY(EditAnywhere, Category="Camera|Zoom", meta = (ClampMin = "0.0"))
+	float ZoomStep = 100.f;
+
+	UPROPERTY(EditAnywhere, Category="Camera|Zoom", meta = (ClampMin = "0.0"))
+	float ZoomInterpSpeed = 10.f;
+
+	float TargetZoomLength = 0.f;
+
 public:
 
 	/** Constructor */
@@ -37,6 +52,9 @@ public:
 
 	/** Update */
 	virtual void Tick(float DeltaSeconds) override;
+
+	/** Positive mouse wheel input zooms in */
+	void AddZoomInput(float AxisValue);
 
 	/** Returns the camera component **/
 	UCameraComponent* GetTopDownCameraComponent() const { return TopDownCameraComponent.Get(); }
