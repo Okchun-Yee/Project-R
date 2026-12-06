@@ -26,6 +26,7 @@ Sections are tagged **[Common]** (everyone) or **[Codex only]** (the implementer
 | `Docs/Tasks/` | Delegation task files (temporary) | **No** | **No** |
 | `Tools/` | Developer automation (`submit.ps1`, `backup.ps1`, `build.ps1`) | Yes | Yes |
 | `Content/` | Assets (`.uasset`, `.umap`) | Yes | **No** |
+| `Directory.Build.props` | MSBuild override for Visual Studio builds: `UseEnv=true` skips the SetEnv step that fails on the long generated IncludePath (User Decision: 2026-12-06) | Yes | **No** |
 | Root harness files | `AGENTS.md`, `CLAUDE.md`, `.mcp.json`, `.editorconfig`, `.claude/settings.json`, `.claude/hooks/`, `.codex/config.toml` | Yes | Yes |
 | Local-only files | `CLAUDE.local.md`, `.claude/settings.local.json` | **No** | **No** |
 
