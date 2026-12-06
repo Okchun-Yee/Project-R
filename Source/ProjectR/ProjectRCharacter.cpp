@@ -1,6 +1,8 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "ProjectRCharacter.h"
+#include "AbilitySystem/ProjectRAbilitySystemComponent.h"
+#include "AbilitySystem/ProjectRGameplayAbility.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DecalComponent.h"
@@ -13,6 +15,8 @@
 
 AProjectRCharacter::AProjectRCharacter()
 {
+	AbilitySystemComponent = CreateDefaultSubobject<UProjectRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
+
 	// Set size for player capsule
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.0f);
 
@@ -54,6 +58,34 @@ AProjectRCharacter::AProjectRCharacter()
 	// Activate ticking in order to update the cursor every frame.
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = true;
+}
+
+UAbilitySystemComponent* AProjectRCharacter::GetAbilitySystemComponent() const
+{
+	return AbilitySystemComponent.Get();
+}
+
+void AProjectRCharacter::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+
+	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+
+	int32 GrantedAbilities = 0;
+	if (!bStartupAbilitiesGranted)
+	{
+		for (const TSubclassOf<UProjectRGameplayAbility>& AbilityClass : StartupAbilities)
+		{
+			if (AbilityClass)
+			{
+				AbilitySystemComponent->GiveAbility(FGameplayAbilitySpec(AbilityClass));
+				++GrantedAbilities;
+			}
+		}
+		bStartupAbilitiesGranted = true;
+	}
+
+	UE_LOG(LogProjectRAbility, Log, TEXT("ASC initialized on %s, granted %d abilities"), *GetName(), GrantedAbilities);
 }
 
 void AProjectRCharacter::BeginPlay()

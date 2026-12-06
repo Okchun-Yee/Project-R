@@ -3,21 +3,32 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "AbilitySystemInterface.h"
 #include "GameFramework/Character.h"
 #include "ProjectRCharacter.generated.h"
 
 class UCameraComponent;
 class USpringArmComponent;
+class UProjectRAbilitySystemComponent;
+class UProjectRGameplayAbility;
 
 /**
  *  A controllable top-down perspective character
  */
 UCLASS(abstract)
-class AProjectRCharacter : public ACharacter
+class AProjectRCharacter : public ACharacter, public IAbilitySystemInterface
 {
 	GENERATED_BODY()
 
 private:
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Abilities", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<UProjectRAbilitySystemComponent> AbilitySystemComponent;
+
+	UPROPERTY(EditDefaultsOnly, Category="Abilities")
+	TArray<TSubclassOf<UProjectRGameplayAbility>> StartupAbilities;
+
+	bool bStartupAbilitiesGranted = false;
 
 	/** Top down camera */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
@@ -46,6 +57,9 @@ public:
 
 	/** Constructor */
 	AProjectRCharacter();
+
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+	virtual void PossessedBy(AController* NewController) override;
 
 	/** Initialization */
 	virtual void BeginPlay() override;
