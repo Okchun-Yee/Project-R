@@ -13,8 +13,6 @@ class UInputAction;
 class UPathFollowingComponent;
 struct FInputActionValue;
 
-DECLARE_LOG_CATEGORY_EXTERN(LogTemplateCharacter, Log, All);
-
 /**
  *  Player controller for a top-down perspective game.
  *  Implements point and click based controls
