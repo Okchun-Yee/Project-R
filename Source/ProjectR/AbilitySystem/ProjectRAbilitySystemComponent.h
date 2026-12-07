@@ -11,6 +11,9 @@ class PROJECTR_API UProjectRAbilitySystemComponent : public UAbilitySystemCompon
 {
 	GENERATED_BODY()
 
+public:
+	bool HasAbilityForTriggerEvent(FGameplayTag EventTag) const;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;

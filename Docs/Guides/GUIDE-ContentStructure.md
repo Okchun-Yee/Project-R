@@ -1,0 +1,74 @@
+# GUIDE-ContentStructure
+
+Version: 0.1 (2026-12-08). Folder layout and asset naming under `Content/`.
+
+Based on the Allar Unreal Engine style guide (https://github.com/Allar/ue5-style-guide, section 1 "Asset Naming Conventions" and section 2 "Content Directory Structure"), adapted for this project. Where this guide and the style guide differ, this guide applies.
+
+Agents never modify `Content/**` (AGENTS.md §3-1). The developer creates, moves, and saves assets; agents read this guide to name asset paths in task files and to check references.
+
+## 1. Layout
+
+```
+Content/
+  ProjectR/                 Every project-specific asset
+    Core/                   Blueprint children of the core C++ classes (GameMode, Character, PlayerController)
+    Input/                  Input actions and mapping contexts
+    Abilities/              Ability sets; later ability, effect, and cue Blueprints
+    Characters/
+      Player/
+      Enemies/
+    UI/
+    Maps/                   Every map, in subfolders if needed
+    Material/               Shared materials not owned by one feature: master materials, material functions, utility textures
+  Characters/Mannequins/    UE template content (kept outside ProjectR/)
+  LevelPrototyping/         UE template content
+  Variant_*/                UE template content (reference only, see AGENTS.md §1)
+  Developers/<user>/        Personal experiments, never referenced by project assets
+```
+
+(User Decision: 2026-12-08: top-level folder `ProjectR`.)
+
+## 2. Folder Rules
+
+- Folder names are PascalCase, with no spaces and only `A-Z`, `a-z`, `0-9`, and `_`.
+- Group by feature, not by asset type. Do not create `Assets`, `Meshes`, `Textures`, or `Materials` folders inside a feature folder; asset prefixes and Content Browser filters already separate types. A character's meshes, animations, and materials live in that character's folder. The one exception is the top-level `ProjectR/Material/` for materials shared across features (the style guide's `MaterialLibrary`). (User Decision: 2026-12-08)
+- Template, sample, and marketplace content stays in its own top-level folder outside `ProjectR/`. Copy an asset into `ProjectR/` before changing it for the project.
+- A project asset never references an asset under `Developers/`. When a developer test asset becomes needed by a project asset, move it into `ProjectR/` first.
+- No empty folders. Delete a folder when its last asset moves out.
+- An asset under `ProjectR/` that is referenced from `Config/*.ini` (for example the default GameMode or startup map) needs the `.ini` updated in the same change when it moves. `Config/**` is a protected path (AGENTS.md §3-1).
+
+## 3. Asset Naming
+
+Pattern: `Prefix_BaseAssetName_Variant`. Base names are PascalCase.
+
+| Asset type | Prefix | Example |
+|---|---|---|
+| Blueprint (actor, character, controller, game mode) | `BP_` | `BP_ProjectRCharacter` |
+| Data Asset (any `UDataAsset` / `UPrimaryDataAsset` subclass) | `DA_` | `DA_AbilitySet_Player` |
+| Data Table | `DT_` | `DT_EnemyStats` |
+| Input Action | `IA_` | `IA_Move` |
+| Input Mapping Context | `IMC_` | `IMC_Default` |
+| Widget Blueprint | `WBP_` | `WBP_HUD` |
+| Material / Material Instance | `M_` / `MI_` | `M_Character`, `MI_Character_Red` |
+| Static Mesh / Skeletal Mesh | `SM_` / `SK_` | `SM_Crate`, `SK_Mannequin` |
+| Texture | `T_` | `T_Crate_D` |
+| Animation Sequence / Montage / Anim Blueprint | `AS_` / `AM_` / `ABP_` | `AM_BasicAttack` |
+| Niagara System | `NS_` | `NS_Hit` |
+| Map | `Lvl_` (template convention), inside `Maps/` | `Lvl_Arena01` |
+
+(User Decision: 2026-12-08: `DA_` for every data asset, `DT_` for data tables.)
+
+- A data asset name continues with its class role so assets of different classes stay apart: `DA_AbilitySet_*` for `UProjectRAbilitySet`.
+- Gameplay ability, effect, and cue Blueprint prefixes (`GA_`, `GE_`, `GCN_`) are not decided yet. Decide them before the first such Blueprint is created, and add them here.
+- Map names: the style guide leaves maps without a prefix. This project keeps the template's `Lvl_` form (`Lvl_TopDown`) until the developer decides otherwise.
+
+## 4. Moving Assets
+
+The project assets were moved from the template folder `Content/TopDown/` into `ProjectR/` on 2026-12-08. Any later move follows the same order, as one change that is not mixed with a feature:
+
+1. Check out every `Config/*.ini` file that names the asset path (`p4 edit`; do not overwrite the read-only file).
+2. Move the assets in the editor. The warning "Source code, config INI, and text files may need Find/Replace" is expected when an `.ini` names the asset; continue.
+3. Update the `.ini` paths **before** fixing up redirectors. Until then the redirectors keep the old paths working.
+4. Run Fix Up Redirectors on the old folder. It re-saves every asset that still references the old path and deletes the redirectors. Do not delete redirectors by hand: referencing assets would break.
+5. Delete the empty old folders, including the level's `__ExternalActors__/<old path>` and `__ExternalObjects__/<old path>` folders.
+6. Claude checks that no asset or `.ini` references the old path, that `p4 reconcile -n` is clean, and that PIE starts with the expected GameMode. The changelist description lists the `.ini` changes (AGENTS.md §10).

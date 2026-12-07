@@ -1,0 +1,31 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "AbilitySystem/ProjectRGameplayAbility.h"
+#include "ProjectRAbility_BasicAttack.generated.h"
+
+UCLASS()
+class PROJECTR_API UProjectRAbility_BasicAttack : public UProjectRGameplayAbility
+{
+	GENERATED_BODY()
+public:
+	UProjectRAbility_BasicAttack();
+
+protected:
+	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
+	virtual void ResetRuntimeState() override;
+
+	UPROPERTY(EditDefaultsOnly, Category="Tuning", meta=(ClampMin="0.01"))
+	float SwingDuration = 0.5f;
+
+private:
+	UFUNCTION()
+	void OnPhaseFinished();
+	UFUNCTION()
+	void OnSafetyNet();
+	UFUNCTION()
+	void OnMoveRequested(FGameplayEventData Payload);
+	UFUNCTION()
+	void OnAttackReleased(FGameplayEventData Payload);
+	bool bEndAfterSwing = false;
+};

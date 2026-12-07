@@ -32,19 +32,36 @@ Run these in order. Do not skip a step because a previous task went well.
    Get-FileHash CLAUDE.local.md, .claude/settings.local.json | Select-Object Path, Hash
    ```
 3. **Check out** only the Allowed Files: `p4 edit <file> ...`
-4. **Delegate**: `/codex:rescue --fresh` with an instruction such as
-   `Read Docs/Tasks/TASK-<short-name>.md and implement it. Follow AGENTS.md. End with the report format in AGENTS.md §5.`
-5. **Scope check**:
+4. **Delegate** through the companion script (§3-1), as a fresh background task with the task file as the prompt.
+5. **Wait** for the job to finish (`status <job-id>`), then read its report (`result <job-id>`).
+6. **Scope check**:
    - `p4 reconcile -n ...` — every listed file must be under New Files. Anything else fails the task.
    - Re-run the hash command from step 2. Any difference fails the task.
    - On failure, revert the out-of-scope changes (`p4 revert` asks for approval), report to the developer, and stop.
-6. **Add new files**: `p4 add <file> ...` for New Files only.
-7. **Review** with `p4 diff` against §4 of this file. Do not trust the Codex report.
-8. **Fix loop**: send findings with `/codex:rescue --resume`. Maximum **3** rounds, then stop and report.
-9. **Verify** to the tier the task requires (AGENTS.md §8). Tier 2 is yours: Codex has no editor access.
-10. **Close**: write the work log entry, update Notion, delete the task file.
+7. **Add new files**: `p4 add <file> ...` for New Files only.
+8. **Tier 1**: run `Tools/build.ps1` yourself. Codex cannot build inside its sandbox (AGENTS.md §8). A build failure goes back to Codex as a fix.
+9. **Review** with `p4 diff` against §4 of this file. Do not trust the Codex report.
+10. **Fix loop**: send findings to the same thread (`task --resume-last`, §3-1). Maximum **3** rounds, then stop and report. Repeat steps 5–9 after each round.
+11. **Verify** further to the tier the task requires (AGENTS.md §8). Tier 2 is yours: Codex has no editor access.
+12. **Close**: write the work log entry, update Notion, delete the task file.
 
 Keep only one delegation open at a time.
+
+### 3-1. Delegation commands (current procedure)
+
+`/codex:rescue` does not work reliably in this environment. Until it does, call the plugin's companion script directly. This is the same call `/codex:rescue` makes internally (codex-plugin-cc 1.0.6). The script path is in `CLAUDE.local.md` as `<companion>`.
+
+| Purpose | Command |
+|---|---|
+| New task | `node "<companion>" task --background --write --prompt-file Docs/Tasks/TASK-<short-name>.md` |
+| Fix round | `node "<companion>" task --background --write --resume-last "<review findings>"` |
+| Progress | `node "<companion>" status <job-id>` |
+| Report | `node "<companion>" result <job-id>` |
+| Stop | `node "<companion>" cancel <job-id>` |
+
+- `--write` gives Codex the workspace-write sandbox from `.codex/config.toml`. Without it the run is read-only.
+- The script refuses a new task while another task job is still running.
+- When `/codex:rescue` works again (check after a plugin update), switch back and record it in AGENTS.md §4.
 
 ## 4. Review Checklist
 
@@ -92,7 +109,8 @@ Report findings to the developer in Korean, grouped as **Block** / **Fix request
 
 ## Notes for Codex
 - Rules: AGENTS.md §3 and §5.
-- Build: Tools/build.ps1
+- Do not run Tools/build.ps1. Claude runs Tier 1.
+- End with the report format in AGENTS.md §5.
 ```
 
 ## 7. Work Log Entry

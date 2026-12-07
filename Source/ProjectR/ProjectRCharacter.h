@@ -10,7 +10,8 @@
 class UCameraComponent;
 class USpringArmComponent;
 class UProjectRAbilitySystemComponent;
-class UProjectRGameplayAbility;
+class UProjectRAbilitySet;
+class UProjectRActionStateViewComponent;
 
 /**
  *  A controllable top-down perspective character
@@ -26,7 +27,10 @@ private:
 	TObjectPtr<UProjectRAbilitySystemComponent> AbilitySystemComponent;
 
 	UPROPERTY(EditDefaultsOnly, Category="Abilities")
-	TArray<TSubclassOf<UProjectRGameplayAbility>> StartupAbilities;
+	TObjectPtr<UProjectRAbilitySet> StartupAbilitySet;
+
+	UPROPERTY(VisibleAnywhere, Category="Abilities")
+	TObjectPtr<UProjectRActionStateViewComponent> ActionStateViewComponent;
 
 	bool bStartupAbilitiesGranted = false;
 

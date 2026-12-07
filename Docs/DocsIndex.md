@@ -15,6 +15,7 @@ Every current document in the repository. File names carry no version numbers; v
 | `Docs/Guides/GUIDE-DocumentationStructure.md` | Where each kind of document goes |
 | `Docs/Guides/GUIDE-SubmitFlow.md` | Submitting to Perforce and mirroring to GitHub |
 | `Docs/Guides/GUIDE-DebtRegister.md` | Known violations that do not block |
+| `Docs/Guides/GUIDE-ContentStructure.md` | `Content/` folder layout and asset naming prefixes |
 
 ## Logs
 | Location | Purpose |

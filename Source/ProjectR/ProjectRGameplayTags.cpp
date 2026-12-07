@@ -4,10 +4,6 @@ namespace ProjectRGameplayTags
 {
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_BasicAttack, "Ability.BasicAttack", "Basic attack ability.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Skill, "Ability.Skill", "Skill ability group.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Skill_Q, "Ability.Skill.Q", "Q skill ability.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Skill_W, "Ability.Skill.W", "W skill ability.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Skill_E, "Ability.Skill.E", "E skill ability.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Skill_R, "Ability.Skill.R", "R skill ability.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Dodge, "Ability.Dodge", "Dodge ability.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_BasicAttack, "State.BasicAttack", "Basic attack action state.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Aiming, "State.Aiming", "Aiming action state.");
@@ -18,10 +14,6 @@ namespace ProjectRGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Block_Move, "Block.Move", "Blocks movement.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_HitStun, "Status.HitStun", "Reserved hit stun status.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_Stun, "Status.Stun", "Reserved stun status.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Skill_Q, "Cooldown.Skill.Q", "Reserved Q skill cooldown.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Skill_W, "Cooldown.Skill.W", "Reserved W skill cooldown.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Skill_E, "Cooldown.Skill.E", "Reserved E skill cooldown.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Skill_R, "Cooldown.Skill.R", "Reserved R skill cooldown.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Input_BasicAttack, "Event.Input.BasicAttack", "Basic attack input event.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Input_Skill_Q, "Event.Input.Skill.Q", "Q skill input event.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Input_Skill_W, "Event.Input.Skill.W", "W skill input event.");

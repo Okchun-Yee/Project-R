@@ -25,3 +25,11 @@ void UProjectRAbilitySystemComponent::OnAbilityFailed(const UGameplayAbility* Ab
 {
 	UE_LOG(LogProjectRAbility, Log, TEXT("Activation failed %s: %s"), *GetNameSafe(Ability ? Ability->GetClass() : nullptr), *FailureTags.ToString());
 }
+
+bool UProjectRAbilitySystemComponent::HasAbilityForTriggerEvent(FGameplayTag EventTag) const
+{
+	// These exact-key registries include both class and dynamic triggers for granted specs.
+	const TArray<FGameplayAbilitySpecHandle>* EventHandles = GameplayEventTriggeredAbilities.Find(EventTag);
+	const TArray<FGameplayAbilitySpecHandle>* OwnedHandles = OwnedTagTriggeredAbilities.Find(EventTag);
+	return (EventHandles && !EventHandles->IsEmpty()) || (OwnedHandles && !OwnedHandles->IsEmpty());
+}

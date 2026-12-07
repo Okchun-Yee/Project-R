@@ -2,7 +2,8 @@
 
 #include "ProjectRCharacter.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
-#include "AbilitySystem/ProjectRGameplayAbility.h"
+#include "AbilitySystem/ProjectRAbilitySet.h"
+#include "AbilitySystem/ProjectRActionStateViewComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DecalComponent.h"
@@ -16,6 +17,8 @@
 AProjectRCharacter::AProjectRCharacter()
 {
 	AbilitySystemComponent = CreateDefaultSubobject<UProjectRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
+
+	ActionStateViewComponent = CreateDefaultSubobject<UProjectRActionStateViewComponent>(TEXT("ActionStateViewComponent"));
 
 	// Set size for player capsule
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.0f);
@@ -74,13 +77,13 @@ void AProjectRCharacter::PossessedBy(AController* NewController)
 	int32 GrantedAbilities = 0;
 	if (!bStartupAbilitiesGranted)
 	{
-		for (const TSubclassOf<UProjectRGameplayAbility>& AbilityClass : StartupAbilities)
+		if (StartupAbilitySet)
 		{
-			if (AbilityClass)
-			{
-				AbilitySystemComponent->GiveAbility(FGameplayAbilitySpec(AbilityClass));
-				++GrantedAbilities;
-			}
+			GrantedAbilities = StartupAbilitySet->GiveToAbilitySystem(*AbilitySystemComponent);
+		}
+		else
+		{
+			UE_LOG(LogProjectRAbility, Warning, TEXT("No startup ability set on %s"), *GetName());
 		}
 		bStartupAbilitiesGranted = true;
 	}
