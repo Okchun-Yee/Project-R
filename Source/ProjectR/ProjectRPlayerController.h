@@ -11,6 +11,7 @@ class UNiagaraSystem;
 class UInputMappingContext;
 class UInputAction;
 class UPathFollowingComponent;
+class UProjectRMoveCommandComponent;
 struct FInputActionValue;
 
 /**
@@ -39,24 +40,16 @@ protected:
 	/** MappingContext */
 	UPROPERTY(EditAnywhere, Category="Input")
 	TObjectPtr<UInputMappingContext> DefaultMappingContext;
-	
-	/** Jump Input Action */
-	UPROPERTY(EditAnywhere, Category="Input")
-	TObjectPtr<UInputAction> SetDestinationClickAction;
 
-	/** Jump Input Action */
+	/** Mouse move input action */
 	UPROPERTY(EditAnywhere, Category="Input")
-	TObjectPtr<UInputAction> SetDestinationTouchAction;
+	TObjectPtr<UInputAction> MoveAction;
 
 	/** Mouse wheel zoom input action (Axis1D) */
 	UPROPERTY(EditAnywhere, Category="Input")
 	TObjectPtr<UInputAction> CameraZoomAction;
 
-	/** True if the controlled character should navigate to the mouse cursor. */
-	uint32 bMoveToMouseCursor : 1;
-
-	/** Set to true if we're using touch input */
-	uint32 bIsTouch : 1;
+	bool bLoggedMissingMoveComponent = false;
 
 	/** Saved location of the character movement destination */
 	FVector CachedDestination;
@@ -73,14 +66,14 @@ protected:
 
 	/** Initialize input bindings */
 	virtual void SetupInputComponent() override;
-	
+
 	/** Input handlers */
 	void OnInputStarted();
 	void OnSetDestinationTriggered();
 	void OnSetDestinationReleased();
-	void OnTouchTriggered();
-	void OnTouchReleased();
 	void OnCameraZoomTriggered(const FInputActionValue& Value);
+
+	UProjectRMoveCommandComponent* FindMoveCommandComponent();
 
 	/** Helper function to get the move destination */
 	void UpdateCachedDestination();

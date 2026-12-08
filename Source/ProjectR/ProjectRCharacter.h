@@ -12,6 +12,7 @@ class USpringArmComponent;
 class UProjectRAbilitySystemComponent;
 class UProjectRAbilitySet;
 class UProjectRActionStateViewComponent;
+class UProjectRMoveCommandComponent;
 
 /**
  *  A controllable top-down perspective character
@@ -31,6 +32,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category="Abilities")
 	TObjectPtr<UProjectRActionStateViewComponent> ActionStateViewComponent;
+
+	UPROPERTY(VisibleAnywhere, Category="Movement")
+	TObjectPtr<UProjectRMoveCommandComponent> MoveCommandComponent;
 
 	bool bStartupAbilitiesGranted = false;
 
@@ -73,6 +77,8 @@ public:
 
 	/** Positive mouse wheel input zooms in */
 	void AddZoomInput(float AxisValue);
+
+	UProjectRMoveCommandComponent* GetMoveCommandComponent() const { return MoveCommandComponent.Get(); }
 
 	/** Returns the camera component **/
 	UCameraComponent* GetTopDownCameraComponent() const { return TopDownCameraComponent.Get(); }

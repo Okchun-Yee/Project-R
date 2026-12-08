@@ -2,7 +2,7 @@
 
 #include "ProjectRPlayerController.h"
 #include "GameFramework/Pawn.h"
-#include "Blueprint/AIBlueprintHelperLibrary.h"
+#include "Movement/ProjectRMoveCommandComponent.h"
 #include "NiagaraSystem.h"
 #include "NiagaraFunctionLibrary.h"
 #include "ProjectRCharacter.h"
@@ -16,8 +16,6 @@
 
 AProjectRPlayerController::AProjectRPlayerController()
 {
-	bIsTouch = false;
-	bMoveToMouseCursor = false;
 	ShortPressThreshold = 0.5f;   // presses shorter than this use path move
 
 	// create the path following comp
@@ -47,17 +45,17 @@ void AProjectRPlayerController::SetupInputComponent()
 		// Set up action bindings
 		if (UEnhancedInputComponent* EnhancedInputComponent = Cast<UEnhancedInputComponent>(InputComponent))
 		{
-			// Setup mouse input events
-			EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Started, this, &AProjectRPlayerController::OnInputStarted);
-			EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Triggered, this, &AProjectRPlayerController::OnSetDestinationTriggered);
-			EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Completed, this, &AProjectRPlayerController::OnSetDestinationReleased);
-			EnhancedInputComponent->BindAction(SetDestinationClickAction, ETriggerEvent::Canceled, this, &AProjectRPlayerController::OnSetDestinationReleased);
-
-			// Setup touch input events
-			EnhancedInputComponent->BindAction(SetDestinationTouchAction, ETriggerEvent::Started, this, &AProjectRPlayerController::OnInputStarted);
-			EnhancedInputComponent->BindAction(SetDestinationTouchAction, ETriggerEvent::Triggered, this, &AProjectRPlayerController::OnTouchTriggered);
-			EnhancedInputComponent->BindAction(SetDestinationTouchAction, ETriggerEvent::Completed, this, &AProjectRPlayerController::OnTouchReleased);
-			EnhancedInputComponent->BindAction(SetDestinationTouchAction, ETriggerEvent::Canceled, this, &AProjectRPlayerController::OnTouchReleased);
+			if (MoveAction)
+			{
+				EnhancedInputComponent->BindAction(MoveAction, ETriggerEvent::Started, this, &AProjectRPlayerController::OnInputStarted);
+				EnhancedInputComponent->BindAction(MoveAction, ETriggerEvent::Triggered, this, &AProjectRPlayerController::OnSetDestinationTriggered);
+				EnhancedInputComponent->BindAction(MoveAction, ETriggerEvent::Completed, this, &AProjectRPlayerController::OnSetDestinationReleased);
+				EnhancedInputComponent->BindAction(MoveAction, ETriggerEvent::Canceled, this, &AProjectRPlayerController::OnSetDestinationReleased);
+			}
+			else
+			{
+				UE_LOG(LogProjectR, Warning, TEXT("'%s' has no MoveAction assigned; move input is disabled."), *GetNameSafe(this));
+			}
 
 			if (CameraZoomAction)
 			{
@@ -84,70 +82,61 @@ void AProjectRPlayerController::OnCameraZoomTriggered(const FInputActionValue& V
 	}
 }
 
+UProjectRMoveCommandComponent* AProjectRPlayerController::FindMoveCommandComponent()
+{
+	APawn* ControlledPawn = GetPawn();
+	UProjectRMoveCommandComponent* Component = ControlledPawn ? ControlledPawn->FindComponentByClass<UProjectRMoveCommandComponent>() : nullptr;
+	if (!Component && !bLoggedMissingMoveComponent)
+	{
+		UE_LOG(LogProjectR, Warning, TEXT("'%s' has no pawn move command component; move input is disabled."), *GetNameSafe(this));
+		bLoggedMissingMoveComponent = true;
+	}
+	return Component;
+}
+
 void AProjectRPlayerController::OnInputStarted()
 {
-	StopMovement();
-
-	// Update the move destination to wherever the cursor is pointing at
-	UpdateCachedDestination();
+	if (UProjectRMoveCommandComponent* Component = FindMoveCommandComponent())
+	{
+		Component->StopMove();
+		UpdateCachedDestination();
+	}
 }
 
 void AProjectRPlayerController::OnSetDestinationTriggered()
 {
-	// We flag that the input is being pressed
 	FollowTime += GetWorld()->GetDeltaSeconds();
-	
-	// Update the move destination to wherever the cursor is pointing at
-	UpdateCachedDestination();
-	
-	// Move towards mouse pointer or touch
-	APawn* ControlledPawn = GetPawn();
-	if (ControlledPawn != nullptr)
+	if (UProjectRMoveCommandComponent* Component = FindMoveCommandComponent())
 	{
-		FVector WorldDirection = (CachedDestination - ControlledPawn->GetActorLocation()).GetSafeNormal();
-		ControlledPawn->AddMovementInput(WorldDirection, 1.0, false);
+		UpdateCachedDestination();
+		Component->UpdateFollow(CachedDestination);
 	}
 }
 
 void AProjectRPlayerController::OnSetDestinationReleased()
 {
-	// If it was a short press
-	if (FollowTime <= ShortPressThreshold)
+	if (UProjectRMoveCommandComponent* Component = FindMoveCommandComponent())
 	{
-		// We move there and spawn some particles
-		UAIBlueprintHelperLibrary::SimpleMoveToLocation(this, CachedDestination);
-		UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, FXCursor, CachedDestination, FRotator::ZeroRotator, FVector(1.f, 1.f, 1.f), true, true, ENCPoolMethod::None, true);
+		if (FollowTime <= ShortPressThreshold)
+		{
+			if (Component->RequestMoveTo(CachedDestination) == EProjectRMoveRequestResult::Accepted)
+			{
+				UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, FXCursor, CachedDestination, FRotator::ZeroRotator, FVector(1.f, 1.f, 1.f), true, true, ENCPoolMethod::None, true);
+			}
+		}
+		else
+		{
+			Component->EndFollow();
+		}
 	}
-
 	FollowTime = 0.f;
-}
-
-// Triggered every frame when the input is held down
-void AProjectRPlayerController::OnTouchTriggered()
-{
-	bIsTouch = true;
-	OnSetDestinationTriggered();
-}
-
-void AProjectRPlayerController::OnTouchReleased()
-{
-	bIsTouch = false;
-	OnSetDestinationReleased();
 }
 
 void AProjectRPlayerController::UpdateCachedDestination()
 {
 	// We look for the location in the world where the player has pressed the input
 	FHitResult Hit;
-	bool bHitSuccessful = false;
-	if (bIsTouch)
-	{
-		bHitSuccessful = GetHitResultUnderFinger(ETouchIndex::Touch1, ECollisionChannel::ECC_Visibility, true, Hit);
-	}
-	else
-	{
-		bHitSuccessful = GetHitResultUnderCursor(ECollisionChannel::ECC_Visibility, true, Hit);
-	}
+	const bool bHitSuccessful = GetHitResultUnderCursor(ECollisionChannel::ECC_Visibility, true, Hit);
 
 	// If we hit a surface, cache the location
 	if (bHitSuccessful)
