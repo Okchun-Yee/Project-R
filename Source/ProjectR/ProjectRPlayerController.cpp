@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "ProjectRPlayerController.h"
+#include "Input/ProjectRInputRouterComponent.h"
 #include "GameFramework/Pawn.h"
 #include "Movement/ProjectRMoveCommandComponent.h"
 #include "NiagaraSystem.h"
@@ -20,6 +21,7 @@ AProjectRPlayerController::AProjectRPlayerController()
 
 	// create the path following comp
 	PathFollowingComponent = CreateDefaultSubobject<UPathFollowingComponent>(TEXT("Path Following Component"));
+	InputRouter = CreateDefaultSubobject<UProjectRInputRouterComponent>(TEXT("Input Router"));
 
 	// configure the controller
 	bShowMouseCursor = true;
@@ -55,6 +57,30 @@ void AProjectRPlayerController::SetupInputComponent()
 			else
 			{
 				UE_LOG(LogProjectR, Warning, TEXT("'%s' has no MoveAction assigned; move input is disabled."), *GetNameSafe(this));
+			}
+
+			auto BindCombat = [this, EnhancedInputComponent](UInputAction* Action, EProjectRInputIntent Intent, FName Name)
+			{
+				if (Action)
+				{
+					EnhancedInputComponent->BindAction(Action, ETriggerEvent::Started, this, &AProjectRPlayerController::OnCombatPressed, Intent);
+				}
+				else if (!LoggedMissingActions.Contains(Name))
+				{
+					LoggedMissingActions.Add(Name);
+					UE_LOG(LogProjectR, Warning, TEXT("'%s' has no %s assigned; this combat input is disabled."), *GetNameSafe(this), *Name.ToString());
+				}
+			};
+			BindCombat(AttackAction, EProjectRInputIntent::Attack, TEXT("AttackAction"));
+			BindCombat(SkillQAction, EProjectRInputIntent::Skill_Q, TEXT("SkillQAction"));
+			BindCombat(SkillWAction, EProjectRInputIntent::Skill_W, TEXT("SkillWAction"));
+			BindCombat(SkillEAction, EProjectRInputIntent::Skill_E, TEXT("SkillEAction"));
+			BindCombat(SkillRAction, EProjectRInputIntent::Skill_R, TEXT("SkillRAction"));
+			BindCombat(DodgeAction, EProjectRInputIntent::Dodge, TEXT("DodgeAction"));
+			if (AttackAction)
+			{
+				EnhancedInputComponent->BindAction(AttackAction, ETriggerEvent::Completed, this, &AProjectRPlayerController::OnAttackReleased);
+				EnhancedInputComponent->BindAction(AttackAction, ETriggerEvent::Canceled, this, &AProjectRPlayerController::OnAttackReleased);
 			}
 
 			if (CameraZoomAction)
@@ -98,7 +124,7 @@ void AProjectRPlayerController::OnInputStarted()
 {
 	if (UProjectRMoveCommandComponent* Component = FindMoveCommandComponent())
 	{
-		Component->StopMove();
+		if (InputRouter->CanStartMove()) { Component->StopMove(); }
 		UpdateCachedDestination();
 	}
 }
@@ -119,7 +145,7 @@ void AProjectRPlayerController::OnSetDestinationReleased()
 	{
 		if (FollowTime <= ShortPressThreshold)
 		{
-			if (Component->RequestMoveTo(CachedDestination) == EProjectRMoveRequestResult::Accepted)
+			if (InputRouter->HandleIntent(EProjectRInputIntent::Move, CachedDestination))
 			{
 				UNiagaraFunctionLibrary::SpawnSystemAtLocation(this, FXCursor, CachedDestination, FRotator::ZeroRotator, FVector(1.f, 1.f, 1.f), true, true, ENCPoolMethod::None, true);
 			}
@@ -130,6 +156,23 @@ void AProjectRPlayerController::OnSetDestinationReleased()
 		}
 	}
 	FollowTime = 0.f;
+}
+
+FVector AProjectRPlayerController::GetCombatInputLocation() const
+{
+	FHitResult Hit;
+	if (GetHitResultUnderCursor(ECC_Visibility, true, Hit)) { return Hit.Location; }
+	return GetPawn() ? GetPawn()->GetActorLocation() : FVector::ZeroVector;
+}
+
+void AProjectRPlayerController::OnCombatPressed(EProjectRInputIntent Intent)
+{
+	InputRouter->HandleIntent(Intent, GetCombatInputLocation());
+}
+
+void AProjectRPlayerController::OnAttackReleased()
+{
+	InputRouter->HandleIntent(EProjectRInputIntent::AttackReleased, GetCombatInputLocation());
 }
 
 void AProjectRPlayerController::UpdateCachedDestination()

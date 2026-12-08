@@ -12,6 +12,8 @@ class UInputMappingContext;
 class UInputAction;
 class UPathFollowingComponent;
 class UProjectRMoveCommandComponent;
+class UProjectRInputRouterComponent;
+enum class EProjectRInputIntent : uint8;
 struct FInputActionValue;
 
 /**
@@ -45,6 +47,24 @@ protected:
 	UPROPERTY(EditAnywhere, Category="Input")
 	TObjectPtr<UInputAction> MoveAction;
 
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> AttackAction;
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> SkillQAction;
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> SkillWAction;
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> SkillEAction;
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> SkillRAction;
+	UPROPERTY(EditAnywhere, Category="Input")
+	TObjectPtr<UInputAction> DodgeAction;
+
+	UPROPERTY(VisibleAnywhere, Category="Input")
+	TObjectPtr<UProjectRInputRouterComponent> InputRouter;
+
+	TSet<FName> LoggedMissingActions;
+
 	/** Mouse wheel zoom input action (Axis1D) */
 	UPROPERTY(EditAnywhere, Category="Input")
 	TObjectPtr<UInputAction> CameraZoomAction;
@@ -61,6 +81,7 @@ public:
 
 	/** Constructor */
 	AProjectRPlayerController();
+	UProjectRInputRouterComponent* GetInputRouterComponent() const { return InputRouter.Get(); }
 
 protected:
 
@@ -72,6 +93,9 @@ protected:
 	void OnSetDestinationTriggered();
 	void OnSetDestinationReleased();
 	void OnCameraZoomTriggered(const FInputActionValue& Value);
+	void OnCombatPressed(EProjectRInputIntent Intent);
+	void OnAttackReleased();
+	FVector GetCombatInputLocation() const;
 
 	UProjectRMoveCommandComponent* FindMoveCommandComponent();
 
