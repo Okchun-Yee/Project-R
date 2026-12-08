@@ -1,6 +1,6 @@
 # GUIDE-ContentStructure
 
-Version: 0.1 (2026-12-08). Folder layout and asset naming under `Content/`.
+Version: 0.2 (2026-12-08). Folder layout and asset naming under `Content/`.
 
 Based on the Allar Unreal Engine style guide (https://github.com/Allar/ue5-style-guide, section 1 "Asset Naming Conventions" and section 2 "Content Directory Structure"), adapted for this project. Where this guide and the style guide differ, this guide applies.
 
@@ -20,6 +20,7 @@ Content/
     UI/
     Maps/                   Every map, in subfolders if needed
     Material/               Shared materials not owned by one feature: master materials, material functions, utility textures
+  KayKit/                   KayKit asset packs (CC0), shared Rig_Medium skeleton; see the exception in §2
   Characters/Mannequins/    UE template content (kept outside ProjectR/)
   LevelPrototyping/         UE template content
   Variant_*/                UE template content (reference only, see AGENTS.md §1)
@@ -33,6 +34,7 @@ Content/
 - Folder names are PascalCase, with no spaces and only `A-Z`, `a-z`, `0-9`, and `_`.
 - Group by feature, not by asset type. Do not create `Assets`, `Meshes`, `Textures`, or `Materials` folders inside a feature folder; asset prefixes and Content Browser filters already separate types. A character's meshes, animations, and materials live in that character's folder. The one exception is the top-level `ProjectR/Material/` for materials shared across features (the style guide's `MaterialLibrary`). (User Decision: 2026-12-08)
 - Template, sample, and marketplace content stays in its own top-level folder outside `ProjectR/`. Copy an asset into `ProjectR/` before changing it for the project.
+- Exception, `KayKit/`: import-level changes are made in place, not on copies. These are renaming and moving the imported assets, the shared skeleton, retargeting and root motion settings on animation sequences, import settings, and reimport. Project assets built on top of KayKit (montages, Anim Blueprints, material instances, Blueprints) are created under `ProjectR/`. Edits to the mesh or animation data itself are made in an external tool and reimported over the same asset, keeping the shared skeleton `SKEL_KayKit_RigMedium`. (User Decision: 2026-12-08)
 - A project asset never references an asset under `Developers/`. When a developer test asset becomes needed by a project asset, move it into `ProjectR/` first.
 - No empty folders. Delete a folder when its last asset moves out.
 - An asset under `ProjectR/` that is referenced from `Config/*.ini` (for example the default GameMode or startup map) needs the `.ini` updated in the same change when it moves. `Config/**` is a protected path (AGENTS.md §3-1).
@@ -51,6 +53,8 @@ Pattern: `Prefix_BaseAssetName_Variant`. Base names are PascalCase.
 | Widget Blueprint | `WBP_` | `WBP_HUD` |
 | Material / Material Instance | `M_` / `MI_` | `M_Character`, `MI_Character_Red` |
 | Static Mesh / Skeletal Mesh | `SM_` / `SK_` | `SM_Crate`, `SK_Mannequin` |
+| Skeleton | `SKEL_` | `SKEL_KayKit_RigMedium` |
+| Physics Asset | `PHYS_` | `PHYS_Knight` |
 | Texture | `T_` | `T_Crate_D` |
 | Animation Sequence / Montage / Anim Blueprint | `AS_` / `AM_` / `ABP_` | `AM_BasicAttack` |
 | Niagara System | `NS_` | `NS_Hit` |
