@@ -1,5 +1,10 @@
 #include "AbilitySystem/ProjectRGameplayAbility.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
+#include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
+#include "Abilities/Tasks/AbilityTask_WaitDelay.h"
+#include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
+#include "Animation/AnimMontage.h"
+#include "ProjectRGameplayTags.h"
 
 UProjectRGameplayAbility::UProjectRGameplayAbility()
 {
@@ -47,6 +52,8 @@ void UProjectRGameplayAbility::EndAbility(const FGameplayAbilitySpecHandle Handl
 	// Super defers ends under a scope lock; clean up and log only the call that really ends.
 	if (IsEndAbilityValid(Handle, ActorInfo) && ScopeLockCount == 0)
 	{
+		bActionPhaseRunning = false;
+		ActionPhaseMontage = nullptr;
 		const EProjectRAbilityEndReason Reason = RequestedEndReason.Get(bWasCancelled ? EProjectRAbilityEndReason::Canceled : EProjectRAbilityEndReason::Finished);
 		const TCHAR* ReasonText = Reason == EProjectRAbilityEndReason::Failed ? TEXT("Failed") : Reason == EProjectRAbilityEndReason::Canceled ? TEXT("Canceled") : TEXT("Finished");
 		UE_LOG(LogProjectRAbility, Log, TEXT("End %s (%s): %s"), *GetClass()->GetName(), ReasonText, EndDetail.IsEmpty() ? TEXT("External end") : *EndDetail);
@@ -66,7 +73,119 @@ void UProjectRGameplayAbility::EndAbility(const FGameplayAbilitySpecHandle Handl
 
 void UProjectRGameplayAbility::ResetRuntimeState()
 {
+	bActionPhaseRunning = false;
+	ActionPhaseMontage = nullptr;
 	ActivationEventData = FGameplayEventData();
 	RequestedEndReason.Reset();
 	EndDetail.Reset();
+}
+
+void UProjectRGameplayAbility::CancelAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateCancelAbility)
+{
+	// GAS broadcasts cancellation before marking the ability inactive. Suppress task callbacks
+	// here so stopping its montage cannot recursively end an externally canceled ability.
+	if (CanBeCanceled() && ScopeLockCount == 0)
+	{
+		bActionPhaseRunning = false;
+		ActionPhaseMontage = nullptr;
+	}
+	Super::CancelAbility(Handle, ActorInfo, ActivationInfo, bReplicateCancelAbility);
+}
+
+void UProjectRGameplayAbility::StartActionPhase(UAnimMontage* Montage, float PlayRate, float FallbackDuration)
+{
+	const bool bPlayMontage = Montage && GetActorInfo().GetAnimInstance();
+	ActionPhaseMontage = bPlayMontage ? Montage : nullptr;
+	bActionPhaseRunning = true;
+	for (const FGameplayTag Tag : {FGameplayTag(ProjectRGameplayTags::Event_Montage_HitWindowBegin), FGameplayTag(ProjectRGameplayTags::Event_Montage_HitWindowEnd)})
+	{
+		UAbilityTask_WaitGameplayEvent* Event = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, Tag, nullptr, false, true);
+		Event->EventReceived.AddDynamic(this, &UProjectRGameplayAbility::OnHitWindowEvent);
+		Event->ReadyForActivation();
+	}
+
+	const float Rate = FMath::Max(PlayRate, 0.01f);
+	const float Duration = bPlayMontage ? Montage->GetPlayLength() / Rate : FallbackDuration;
+	if (Montage && !bPlayMontage)
+	{
+		UE_LOG(LogProjectRAbility, Log, TEXT("%s has no anim instance; using fallback timer"), *GetClass()->GetName());
+	}
+	UAbilityTask_WaitDelay* Safety = UAbilityTask_WaitDelay::WaitDelay(this, Duration + 1.0f);
+	Safety->OnFinish.AddDynamic(this, &UProjectRGameplayAbility::OnActionSafetyNet);
+	Safety->ReadyForActivation();
+
+	if (bPlayMontage)
+	{
+		UAbilityTask_PlayMontageAndWait* Phase = UAbilityTask_PlayMontageAndWait::CreatePlayMontageAndWaitProxy(this, NAME_None, Montage, Rate, NAME_None, true);
+		// Release the action on blend-out so the next input can start during the visual blend.
+		Phase->OnBlendOut.AddDynamic(this, &UProjectRGameplayAbility::HandleActionPhaseFinished);
+		Phase->OnCompleted.AddDynamic(this, &UProjectRGameplayAbility::HandleActionPhaseFinished);
+		Phase->OnInterrupted.AddDynamic(this, &UProjectRGameplayAbility::OnActionMontageInterrupted);
+		Phase->OnCancelled.AddDynamic(this, &UProjectRGameplayAbility::OnActionMontageCancelled);
+		Phase->ReadyForActivation();
+	}
+	else
+	{
+		UAbilityTask_WaitDelay* Phase = UAbilityTask_WaitDelay::WaitDelay(this, FallbackDuration);
+		Phase->OnFinish.AddDynamic(this, &UProjectRGameplayAbility::HandleActionPhaseFinished);
+		Phase->ReadyForActivation();
+	}
+}
+
+void UProjectRGameplayAbility::HandleActionPhaseFinished()
+{
+	if (IsActive() && bActionPhaseRunning)
+	{
+		bActionPhaseRunning = false;
+		ActionPhaseMontage = nullptr;
+		OnActionPhaseFinished();
+	}
+}
+
+void UProjectRGameplayAbility::OnActionPhaseFinished()
+{
+	EndAbilityWithReason(EProjectRAbilityEndReason::Finished, TEXT("Phase finished"));
+}
+
+void UProjectRGameplayAbility::OnActionMontageInterrupted()
+{
+	// Task callbacks can also arrive while cancellation or EndAbility is stopping the montage.
+	if (IsActive() && bActionPhaseRunning)
+	{
+		bActionPhaseRunning = false;
+		ActionPhaseMontage = nullptr;
+		EndAbilityWithReason(EProjectRAbilityEndReason::Canceled, TEXT("Montage interrupted"));
+	}
+}
+
+void UProjectRGameplayAbility::OnActionMontageCancelled()
+{
+	// External ability cancellation is filtered before the task broadcasts. A remaining
+	// OnCancelled means the montage task could not start playback.
+	if (IsActive() && bActionPhaseRunning)
+	{
+		bActionPhaseRunning = false;
+		ActionPhaseMontage = nullptr;
+		EndAbilityWithReason(EProjectRAbilityEndReason::Failed, TEXT("Montage could not play"));
+	}
+}
+
+void UProjectRGameplayAbility::OnActionSafetyNet()
+{
+	if (IsActive() && bActionPhaseRunning)
+	{
+		bActionPhaseRunning = false;
+		ActionPhaseMontage = nullptr;
+		EndAbilityWithReason(EProjectRAbilityEndReason::Failed, TEXT("Phase safety net expired"));
+	}
+}
+
+void UProjectRGameplayAbility::OnHitWindowEvent(FGameplayEventData Payload)
+{
+	// Interrupted montages can emit NotifyEnd after the next ability has started.
+	// Accept only this phase's montage; timer fallback phases have no hit windows.
+	if (IsActive() && bActionPhaseRunning && ActionPhaseMontage && Payload.OptionalObject == ActionPhaseMontage)
+	{
+		UE_LOG(LogProjectRAbility, Log, TEXT("%s received %s"), *GetClass()->GetName(), *Payload.EventTag.ToString());
+	}
 }

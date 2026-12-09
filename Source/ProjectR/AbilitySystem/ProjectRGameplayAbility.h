@@ -4,6 +4,8 @@
 #include "Abilities/GameplayAbility.h"
 #include "ProjectRGameplayAbility.generated.h"
 
+class UAnimMontage;
+
 enum class EProjectRAbilityEndReason : uint8 { Finished, Canceled, Failed };
 
 UCLASS(Abstract)
@@ -17,15 +19,44 @@ public:
 	const FGameplayEventData& GetActivationEventData() const { return ActivationEventData; }
 
 protected:
+	// Resets per-activation state (instances are reused), stores the trigger payload, then calls Super.
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
+	// On the real end only (not deferred by a scope lock): stops the action phase, logs the reason, removes direct tags.
 	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
+	// Stops the action phase before Super so montage task callbacks cannot end the ability a second time.
+	virtual void CancelAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateCancelAbility) override;
 
+	// Plays a montage when the avatar has an anim instance; otherwise uses the fallback timer.
+	// A safety-net timer (expected length + 1 s) ends the ability as Failed if the phase never finishes.
+	void StartActionPhase(UAnimMontage* Montage, float PlayRate, float FallbackDuration);
+	// Called once when the action phase ends normally. Default ends the ability as Finished.
+	virtual void OnActionPhaseFinished();
+	// Clears per-activation state. Called on every activation; overrides must call Super.
 	virtual void ResetRuntimeState();
+	// Adds a loose tag to the owner's ASC and records it so EndAbility removes it.
 	void AddDirectTag(FGameplayTag Tag);
+	// Removes a loose tag only if this ability added it.
 	void RemoveDirectTag(FGameplayTag Tag);
+	// Ends with an explicit reason and log detail. Canceled and Failed end with bWasCancelled = true.
 	void EndAbilityWithReason(EProjectRAbilityEndReason Reason, const TCHAR* Detail);
 
 private:
+	UFUNCTION()
+	void HandleActionPhaseFinished();	// Montage blend-out/completion or fallback timer: runs OnActionPhaseFinished once.
+	UFUNCTION()
+	void OnActionMontageInterrupted();	// Montage was interrupted (for example, by another montage): ends as Canceled.
+	UFUNCTION()
+	void OnActionMontageCancelled();	// Montage task could not start playback: ends as Failed.
+	UFUNCTION()
+	void OnActionSafetyNet();			// Phase outlived its expected length: ends as Failed.
+
+	// Hit window begin/end from the anim notify state; accepted only for this phase's montage. Logs only for now.
+	UFUNCTION()
+	void OnHitWindowEvent(FGameplayEventData Payload);	
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimMontage> ActionPhaseMontage;
+	bool bActionPhaseRunning = false;
+
 	FGameplayTagContainer DirectTags;
 	UPROPERTY()
 	FGameplayEventData ActivationEventData;

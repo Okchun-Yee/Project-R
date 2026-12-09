@@ -1,6 +1,5 @@
 #include "AbilitySystem/Abilities/ProjectRAbility_Skill.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
-#include "Abilities/Tasks/AbilityTask_WaitDelay.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "ProjectRGameplayTags.h"
 
@@ -28,16 +27,6 @@ void UProjectRAbility_Skill::ActivateAbility(const FGameplayAbilitySpecHandle Ha
 	Cancel->ReadyForActivation();
 }
 
-void UProjectRAbility_Skill::OnPhaseFinished()
-{
-	EndAbilityWithReason(EProjectRAbilityEndReason::Finished, TEXT("Phase finished"));
-}
-
-void UProjectRAbility_Skill::OnSafetyNet()
-{
-	EndAbilityWithReason(EProjectRAbilityEndReason::Failed, TEXT("Phase safety net expired"));
-}
-
 void UProjectRAbility_Skill::ResetRuntimeState()
 {
 	Super::ResetRuntimeState();
@@ -63,12 +52,7 @@ void UProjectRAbility_Skill::OnConfirm(FGameplayEventData Payload)
 	AddDirectTag(State_Casting);
 	RemoveDirectTag(State_Aiming);
 	AddDirectTag(Block_Move);
-	UAbilityTask_WaitDelay* Phase = UAbilityTask_WaitDelay::WaitDelay(this, CastDuration);
-	Phase->OnFinish.AddDynamic(this, &UProjectRAbility_Skill::OnPhaseFinished);
-	Phase->ReadyForActivation();
-	UAbilityTask_WaitDelay* Safety = UAbilityTask_WaitDelay::WaitDelay(this, CastDuration + 1.0f);
-	Safety->OnFinish.AddDynamic(this, &UProjectRAbility_Skill::OnSafetyNet);
-	Safety->ReadyForActivation();
+	StartActionPhase(Montage, MontagePlayRate, CastDuration);
 }
 
 void UProjectRAbility_Skill::OnCancel(FGameplayEventData Payload)

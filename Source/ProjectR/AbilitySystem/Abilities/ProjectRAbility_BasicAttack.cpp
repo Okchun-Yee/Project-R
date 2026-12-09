@@ -1,6 +1,5 @@
 #include "AbilitySystem/Abilities/ProjectRAbility_BasicAttack.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
-#include "Abilities/Tasks/AbilityTask_WaitDelay.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "ProjectRGameplayTags.h"
 
@@ -26,22 +25,12 @@ void UProjectRAbility_BasicAttack::ActivateAbility(const FGameplayAbilitySpecHan
 	UAbilityTask_WaitGameplayEvent* Released = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, Event_Input_AttackReleased, nullptr, false, true);
 	Released->EventReceived.AddDynamic(this, &UProjectRAbility_BasicAttack::OnAttackReleased);
 	Released->ReadyForActivation();
-	UAbilityTask_WaitDelay* Phase = UAbilityTask_WaitDelay::WaitDelay(this, SwingDuration);
-	Phase->OnFinish.AddDynamic(this, &UProjectRAbility_BasicAttack::OnPhaseFinished);
-	Phase->ReadyForActivation();
-	UAbilityTask_WaitDelay* Safety = UAbilityTask_WaitDelay::WaitDelay(this, SwingDuration + 1.0f);
-	Safety->OnFinish.AddDynamic(this, &UProjectRAbility_BasicAttack::OnSafetyNet);
-	Safety->ReadyForActivation();
+	StartActionPhase(Montage, MontagePlayRate, SwingDuration);
 }
 
-void UProjectRAbility_BasicAttack::OnPhaseFinished()
+void UProjectRAbility_BasicAttack::OnActionPhaseFinished()
 {
 	EndAbilityWithReason(EProjectRAbilityEndReason::Finished, bEndAfterSwing ? TEXT("Swing finished after move request") : TEXT("Swing finished"));
-}
-
-void UProjectRAbility_BasicAttack::OnSafetyNet()
-{
-	EndAbilityWithReason(EProjectRAbilityEndReason::Failed, TEXT("Phase safety net expired"));
 }
 
 void UProjectRAbility_BasicAttack::ResetRuntimeState()

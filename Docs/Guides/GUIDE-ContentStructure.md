@@ -1,6 +1,6 @@
 # GUIDE-ContentStructure
 
-Version: 0.2 (2026-12-08). Folder layout and asset naming under `Content/`.
+Version: 0.3 (2026-12-09). Folder layout and asset naming under `Content/`.
 
 Based on the Allar Unreal Engine style guide (https://github.com/Allar/ue5-style-guide, section 1 "Asset Naming Conventions" and section 2 "Content Directory Structure"), adapted for this project. Where this guide and the style guide differ, this guide applies.
 
@@ -35,6 +35,7 @@ Content/
 - Group by feature, not by asset type. Do not create `Assets`, `Meshes`, `Textures`, or `Materials` folders inside a feature folder; asset prefixes and Content Browser filters already separate types. A character's meshes, animations, and materials live in that character's folder. The one exception is the top-level `ProjectR/Material/` for materials shared across features (the style guide's `MaterialLibrary`). (User Decision: 2026-12-08)
 - Template, sample, and marketplace content stays in its own top-level folder outside `ProjectR/`. Copy an asset into `ProjectR/` before changing it for the project.
 - Exception, `KayKit/`: import-level changes are made in place, not on copies. These are renaming and moving the imported assets, the shared skeleton, retargeting and root motion settings on animation sequences, import settings, and reimport. Project assets built on top of KayKit (montages, Anim Blueprints, material instances, Blueprints) are created under `ProjectR/`. Edits to the mesh or animation data itself are made in an external tool and reimported over the same asset, keeping the shared skeleton `SKEL_KayKit_RigMedium`. (User Decision: 2026-12-08)
+- KayKit attachments: the top bone `Rig_Medium` of `SKEL_KayKit_RigMedium` has a world scale of 100 (the FBX metre-to-centimetre conversion), so every bone below it does too. Anything attached to a KayKit character (weapons, props, effects) goes on a socket of the shared skeleton with a relative scale of 0.01, never directly on a bone and never on a same-named mesh socket, which would override the skeleton socket. Current sockets: `WeaponSocket_R` on `handslot_r`. The Interchange and legacy FBX importers, Offset Uniform Scale, and the glTF files did not remove the scale. (User Decision: 2026-12-09)
 - A project asset never references an asset under `Developers/`. When a developer test asset becomes needed by a project asset, move it into `ProjectR/` first.
 - No empty folders. Delete a folder when its last asset moves out.
 - An asset under `ProjectR/` that is referenced from `Config/*.ini` (for example the default GameMode or startup map) needs the `.ini` updated in the same change when it moves. `Config/**` is a protected path (AGENTS.md §3-1).
@@ -57,13 +58,14 @@ Pattern: `Prefix_BaseAssetName_Variant`. Base names are PascalCase.
 | Physics Asset | `PHYS_` | `PHYS_Knight` |
 | Texture | `T_` | `T_Crate_D` |
 | Animation Sequence / Montage / Anim Blueprint | `AS_` / `AM_` / `ABP_` | `AM_BasicAttack` |
+| Gameplay Ability / Effect / Cue Notify Blueprint | `GA_` / `GE_` / `GCN_` | `GA_BasicAttack` |
 | Niagara System | `NS_` | `NS_Hit` |
 | Map | `Lvl_` (template convention), inside `Maps/` | `Lvl_Arena01` |
 
 (User Decision: 2026-12-08: `DA_` for every data asset, `DT_` for data tables.)
 
 - A data asset name continues with its class role so assets of different classes stay apart: `DA_AbilitySet_*` for `UProjectRAbilitySet`.
-- Gameplay ability, effect, and cue Blueprint prefixes (`GA_`, `GE_`, `GCN_`) are not decided yet. Decide them before the first such Blueprint is created, and add them here.
+- Gameplay ability, effect, and cue Blueprints use `GA_`, `GE_`, and `GCN_` (the Lyra sample convention). A Blueprint that only fills in a C++ ability class takes the C++ name without the `ProjectRAbility_` part: `GA_BasicAttack` for `UProjectRAbility_BasicAttack`. (User Decision: 2026-12-09)
 - Map names: the style guide leaves maps without a prefix. This project keeps the template's `Lvl_` form (`Lvl_TopDown`) until the developer decides otherwise.
 
 ## 4. Moving Assets
