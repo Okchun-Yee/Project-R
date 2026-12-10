@@ -16,5 +16,6 @@ UProjectRGameplayEffect_Damage::UProjectRGameplayEffect_Damage()
 	UTargetTagRequirementsGameplayEffectComponent* Requirements = CreateDefaultSubobject<UTargetTagRequirementsGameplayEffectComponent>(TEXT("TargetTagRequirements"));
 	Requirements->ApplicationTagRequirements.IgnoreTags.AddTag(ProjectRGameplayTags::State_Dodge);
 	Requirements->ApplicationTagRequirements.IgnoreTags.AddTag(ProjectRGameplayTags::State_Dead);
+	Requirements->ApplicationTagRequirements.IgnoreTags.AddTag(ProjectRGameplayTags::Status_Invincible);
 	GEComponents.Add(Requirements);
 }

@@ -50,6 +50,10 @@ private:
 
 	float TargetZoomLength = 0.f;
 
+protected:
+
+	virtual void HandleDamaged(float Damage) override;
+
 public:
 
 	/** Constructor */

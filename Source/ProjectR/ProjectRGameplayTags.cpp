@@ -5,6 +5,10 @@ namespace ProjectRGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_BasicAttack, "Ability.BasicAttack", "Basic attack ability.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Skill, "Ability.Skill", "Skill ability group.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Dodge, "Ability.Dodge", "Dodge ability.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_HitReact, "Ability.HitReact", "Player hit reaction ability.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Hit_React, "Event.Hit.React", "Non-lethal player damage reaction event.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_SuperArmor, "Status.SuperArmor", "Damage applies without hit stun.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_Invincible, "Status.Invincible", "Rejects incoming damage.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Dodge, "Cooldown.Dodge", "Blocks dodge during its cooldown.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Cooldown, "SetByCaller.Cooldown", "Cooldown duration supplied by the ability.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Damage, "SetByCaller.Damage", "Damage amount supplied by the effect spec.");
@@ -16,7 +20,7 @@ namespace ProjectRGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Phase_BasicAttack_Approach, "Phase.BasicAttack.Approach", "Basic attack approach phase.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Phase_BasicAttack_Swing, "Phase.BasicAttack.Swing", "Basic attack swing phase.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Block_Move, "Block.Move", "Blocks movement.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_HitStun, "Status.HitStun", "Reserved hit stun status.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_HitStun, "Status.HitStun", "Hit stun blocks combat actions.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_Stun, "Status.Stun", "Reserved stun status.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Input_BasicAttack, "Event.Input.BasicAttack", "Basic attack input event.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Input_Skill_Q, "Event.Input.Skill.Q", "Q skill input event.");

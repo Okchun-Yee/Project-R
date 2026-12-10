@@ -3,6 +3,8 @@
 #include "ProjectRCharacter.h"
 #include "Movement/ProjectRMoveCommandComponent.h"
 #include "AbilitySystem/ProjectRActionStateViewComponent.h"
+#include "AbilitySystem/ProjectRAbilitySystemComponent.h"
+#include "ProjectRGameplayTags.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Camera/CameraComponent.h"
 #include "Components/DecalComponent.h"
@@ -86,4 +88,14 @@ void AProjectRCharacter::Tick(float DeltaSeconds)
 void AProjectRCharacter::AddZoomInput(float AxisValue)
 {
 	TargetZoomLength = FMath::Clamp(TargetZoomLength - AxisValue * ZoomStep, MinZoomLength, MaxZoomLength);
+}
+
+void AProjectRCharacter::HandleDamaged(float Damage)
+{
+	Super::HandleDamaged(Damage);
+	FGameplayEventData Payload;
+	Payload.EventTag = ProjectRGameplayTags::Event_Hit_React;
+	Payload.Target = this;
+	Payload.EventMagnitude = Damage;
+	GetAbilitySystemComponent()->HandleGameplayEvent(Payload.EventTag, &Payload);
 }

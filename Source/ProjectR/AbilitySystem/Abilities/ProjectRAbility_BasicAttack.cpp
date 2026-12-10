@@ -20,6 +20,7 @@ UProjectRAbility_BasicAttack::UProjectRAbility_BasicAttack()
 	SetAssetTags(FGameplayTagContainer(Ability_BasicAttack));
 	ActivationBlockedTags.AddTag(State_Casting);
 	ActivationBlockedTags.AddTag(State_Dodge);
+	ActivationBlockedTags.AddTag(Status_HitStun);
 	ActivationBlockedTags.AddTag(State_Aiming);
 	ActivationOwnedTags.AddTag(State_BasicAttack);
 }

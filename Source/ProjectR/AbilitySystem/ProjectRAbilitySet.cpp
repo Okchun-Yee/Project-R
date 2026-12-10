@@ -6,7 +6,7 @@
 int32 UProjectRAbilitySet::GiveToAbilitySystem(UProjectRAbilitySystemComponent& ASC, TArray<FGameplayAbilitySpecHandle>* OutHandles) const
 {
 	using namespace ProjectRGameplayTags;
-	const FGameplayTagContainer Slots = FGameplayTagContainer::CreateFromArray(TArray<FGameplayTag>{Event_Input_BasicAttack, Event_Input_Skill_Q, Event_Input_Skill_W, Event_Input_Skill_E, Event_Input_Skill_R, Event_Input_Dodge});
+	const FGameplayTagContainer Slots = FGameplayTagContainer::CreateFromArray(TArray<FGameplayTag>{Event_Input_BasicAttack, Event_Input_Skill_Q, Event_Input_Skill_W, Event_Input_Skill_E, Event_Input_Skill_R, Event_Input_Dodge, Event_Hit_React});
 	int32 Granted = 0;
 	for (const FProjectRAbilitySetEntry& Entry : Abilities)
 	{

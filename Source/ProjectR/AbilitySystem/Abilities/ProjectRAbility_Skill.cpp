@@ -10,6 +10,7 @@ UProjectRAbility_Skill::UProjectRAbility_Skill()
 	SetAssetTags(FGameplayTagContainer(Ability_Skill));
 	ActivationBlockedTags.AddTag(State_Casting);
 	ActivationBlockedTags.AddTag(State_Dodge);
+	ActivationBlockedTags.AddTag(Status_HitStun);
 	CancelAbilitiesWithTag.AddTag(Ability_BasicAttack);
 	CancelAbilitiesWithTag.AddTag(Ability_Skill);
 }
