@@ -1,6 +1,11 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "ProjectRCharacter.h"
+#include "ProjectR.h"
+#include "ProjectRGameMode.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Movement/ProjectRMoveCommandComponent.h"
 #include "AbilitySystem/ProjectRActionStateViewComponent.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
@@ -98,4 +103,29 @@ void AProjectRCharacter::HandleDamaged(float Damage)
 	Payload.Target = this;
 	Payload.EventMagnitude = Damage;
 	GetAbilitySystemComponent()->HandleGameplayEvent(Payload.EventTag, &Payload);
+}
+
+float AProjectRCharacter::GetInitialMaxHealth() const
+{
+	// The base calls this only on the first possession, as with enemy setup.
+	if (!DeathMontage)
+	{
+		UE_LOG(LogProjectR, Warning, TEXT("Missing player death montage on %s"), *GetName());
+	}
+	return Super::GetInitialMaxHealth();
+}
+
+void AProjectRCharacter::HandleDeath()
+{
+	if (IsDead()) { return; }
+	Super::HandleDeath();
+	if (UAnimInstance* AnimInstance = GetMesh()->GetAnimInstance())
+	{
+		AnimInstance->Montage_Stop(0.f);
+	}
+	const float DeathAnimDuration = DeathMontage ? PlayAnimMontage(DeathMontage) : 0.f;
+	if (AProjectRGameMode* GameMode = GetWorld()->GetAuthGameMode<AProjectRGameMode>())
+	{
+		GameMode->HandlePlayerDeath(this, DeathAnimDuration);
+	}
 }

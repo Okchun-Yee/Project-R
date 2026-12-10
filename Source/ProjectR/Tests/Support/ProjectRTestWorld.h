@@ -4,12 +4,13 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 class UWorld;
+class AGameModeBase;
 
 // Owns a mapless automation world without allocating a render scene.
 class FProjectRTestWorld
 {
 public:
-	explicit FProjectRTestWorld(bool bCreatePhysicsScene = false);
+	explicit FProjectRTestWorld(bool bCreatePhysicsScene = false, TSubclassOf<AGameModeBase> GameModeClass = nullptr);
 	~FProjectRTestWorld();
 
 	FProjectRTestWorld(const FProjectRTestWorld&) = delete;

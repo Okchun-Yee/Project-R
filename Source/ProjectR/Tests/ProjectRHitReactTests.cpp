@@ -252,7 +252,8 @@ bool FProjectRHitReactGuardTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Guarded damage health"), F.Health(), bLethal ? 0.f : Parameters == TEXT("SuperArmor") ? 90.f : 100.f);
 	TestFalse(TEXT("No hit react"), F.Active(UProjectRAbility_HitReact::StaticClass()));
 	TestFalse(TEXT("No stun"), F.Has(Status_HitStun));
-	TestFalse(TEXT("No reaction movement block"), F.Has(Block_Move));
+	// Lethal damage runs HandleDeath, which keeps its own Block.Move; hit react must add none.
+	TestEqual(TEXT("Only death blocks movement"), F.ASC->GetTagCount(Block_Move), bLethal ? 1 : 0);
 	TestEqual(TEXT("No reaction ever ended"), F.ReactEnds, 0);
 	if (Parameters == TEXT("SuperArmor") || Parameters == TEXT("Dead"))
 	{
@@ -326,7 +327,7 @@ bool FProjectRHitReactCleanupTest::RunTest(const FString& Parameters)
 	else { F.ASC->CancelAllAbilities(); }
 	TestFalse(TEXT("Hit react canceled"), F.Active(UProjectRAbility_HitReact::StaticClass()));
 	TestFalse(TEXT("Stun cleaned up"), F.Has(Status_HitStun));
-	TestFalse(TEXT("Move block cleaned up"), F.Has(Block_Move));
+	TestEqual(TEXT("Reaction move block cleaned up; death keeps its own"), F.ASC->GetTagCount(Block_Move), Parameters == TEXT("Death") ? 1 : 0);
 	TestEqual(TEXT("One end"), F.ReactEnds, 1);
 	F.TestWorld.Advance(1.6f);
 	TestEqual(TEXT("Canceled tasks never fire another end"), F.ReactEnds, 1);

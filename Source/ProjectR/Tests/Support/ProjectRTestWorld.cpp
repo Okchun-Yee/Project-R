@@ -3,7 +3,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "CoreGlobals.h"
 #include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "GameFramework/GameModeBase.h"
 
 UWorld& FProjectRTestWorld::CreateWorld(bool bCreatePhysicsScene)
 {
@@ -21,10 +23,17 @@ UWorld& FProjectRTestWorld::CreateWorld(bool bCreatePhysicsScene)
 	return *NewWorld;
 }
 
-FProjectRTestWorld::FProjectRTestWorld(bool bCreatePhysicsScene) : World(CreateWorld(bCreatePhysicsScene))
+FProjectRTestWorld::FProjectRTestWorld(bool bCreatePhysicsScene, TSubclassOf<AGameModeBase> GameModeClass) : World(CreateWorld(bCreatePhysicsScene))
 {
 	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(&World);
-	World.InitializeActorsForPlay(FURL());
+	FURL URL;
+	if (GameModeClass)
+	{
+		World.SetGameInstance(NewObject<UGameInstance>(GEngine));
+		URL.AddOption(*FString::Printf(TEXT("game=%s"), *GameModeClass->GetPathName()));
+		World.SetGameMode(URL);
+	}
+	World.InitializeActorsForPlay(URL);
 	World.BeginPlay();
 }
 

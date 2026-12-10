@@ -74,6 +74,7 @@ void AProjectRCharacterBase::HandleDeath()
 	}
 
 	AbilitySystemComponent->AddLooseGameplayTag(ProjectRGameplayTags::State_Dead);
+	AbilitySystemComponent->AddLooseGameplayTag(ProjectRGameplayTags::Block_Move);
 	AbilitySystemComponent->CancelAllAbilities();
 	GetCharacterMovement()->StopMovementImmediately();
 	GetCharacterMovement()->DisableMovement();

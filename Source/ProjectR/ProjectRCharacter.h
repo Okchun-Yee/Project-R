@@ -6,6 +6,7 @@
 #include "ProjectRCharacterBase.h"
 #include "ProjectRCharacter.generated.h"
 
+class UAnimMontage;
 class UCameraComponent;
 class USpringArmComponent;
 class UProjectRActionStateViewComponent;
@@ -52,7 +53,12 @@ private:
 
 protected:
 
+	UPROPERTY(EditDefaultsOnly, Category="Feedback")
+	TObjectPtr<UAnimMontage> DeathMontage;
+
+	virtual float GetInitialMaxHealth() const override;
 	virtual void HandleDamaged(float Damage) override;
+	virtual void HandleDeath() override;
 
 public:
 
