@@ -38,6 +38,7 @@ protected:
 	FGenericTeamId TeamId = FGenericTeamId::NoTeam;
 
 	virtual float GetInitialMaxHealth() const;
+	virtual void HandleDamaged(float Damage);
 	virtual void HandleDeath();
 
 public:

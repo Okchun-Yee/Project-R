@@ -209,7 +209,7 @@ void UProjectRAbility_BasicAttack::OnHitWindowBegin()
 			continue;
 		}
 		HitActors.Add(Target);
-		if (!IsHostile(Target))
+		if (!IsHostile(Target) || IsDead(Target))
 		{
 			continue;
 		}

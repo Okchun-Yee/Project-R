@@ -39,4 +39,8 @@ void UProjectRAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCa
 		bOutOfHealthNotified = true;
 		OnOutOfHealth.Broadcast();
 	}
+	else if (HealthAfter > 0.f)
+	{
+		OnDamaged.Broadcast(Damage);
+	}
 }

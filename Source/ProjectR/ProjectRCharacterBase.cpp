@@ -3,6 +3,7 @@
 #include "AbilitySystem/ProjectRAbilitySet.h"
 #include "AbilitySystem/ProjectRAttributeSet.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "ProjectRGameplayTags.h"
 
@@ -26,6 +27,7 @@ void AProjectRCharacterBase::PossessedBy(AController* NewController)
 	if (!bAttributesInitialized)
 	{
 		AttributeSet->OnOutOfHealth.AddUObject(this, &AProjectRCharacterBase::HandleDeath);
+		AttributeSet->OnDamaged.AddUObject(this, &AProjectRCharacterBase::HandleDamaged);
 		const float InitialMaxHealth = FMath::Max(1.f, GetInitialMaxHealth());
 		AttributeSet->SetMaxHealth(InitialMaxHealth);
 		AttributeSet->SetHealth(InitialMaxHealth);
@@ -60,6 +62,10 @@ bool AProjectRCharacterBase::IsDead() const
 	return AbilitySystemComponent->HasMatchingGameplayTag(ProjectRGameplayTags::State_Dead);
 }
 
+void AProjectRCharacterBase::HandleDamaged(float Damage)
+{
+}
+
 void AProjectRCharacterBase::HandleDeath()
 {
 	if (IsDead())
@@ -72,5 +78,6 @@ void AProjectRCharacterBase::HandleDeath()
 	GetCharacterMovement()->StopMovementImmediately();
 	GetCharacterMovement()->DisableMovement();
 	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	UE_LOG(LogProjectRAbility, Log, TEXT("%s died"), *GetName());
 }
