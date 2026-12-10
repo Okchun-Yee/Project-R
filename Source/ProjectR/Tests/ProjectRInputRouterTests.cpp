@@ -11,11 +11,10 @@
 #include "AbilitySystem/Abilities/ProjectRAbility_SkillTest.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "AIController.h"
-#include "CoreGlobals.h"
-#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Movement/ProjectRMoveCommandComponent.h"
 #include "ProjectRGameplayTags.h"
+#include "Tests/Support/ProjectRTestWorld.h"
 
 namespace ProjectRInputRouterTests
 {
@@ -31,6 +30,8 @@ struct FEvent
 
 struct FFixture
 {
+	// Declared first so the world outlives fixture cleanup and the other members.
+	FProjectRTestWorld TestWorld;
 	UWorld* World;
 	AProjectRTestPawn* Pawn;
 	AAIController* Controller;
@@ -45,15 +46,8 @@ struct FFixture
 	const FVector Location = FVector(123.f, -456.f, 78.f);
 	int32 Granted;
 
-	FFixture()
+	FFixture() : World(&TestWorld.Get())
 	{
-		const UWorld::InitializationValues Values = UWorld::InitializationValues()
-			.AllowAudioPlayback(false).CreatePhysicsScene(false).CreateNavigation(false)
-			.CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
-		World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Values);
-		GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
-		World->InitializeActorsForPlay(FURL());
-		World->BeginPlay();
 		Pawn = SpawnPawn();
 		ASC = Pawn->GetProjectRAbilitySystemComponent();
 		View = Pawn->GetActionStateViewComponent();
@@ -95,8 +89,6 @@ struct FFixture
 	{
 		ASC->RemoveGameplayEventTagContainerDelegate(FGameplayTagContainer(), EventHandle);
 		ASC->OnAbilityEnded.Remove(EndHandle);
-		GEngine->DestroyWorldContext(World);
-		World->DestroyWorld(false);
 	}
 
 	void Send(FGameplayTag Tag)
@@ -122,11 +114,7 @@ struct FFixture
 
 	void Advance(float Seconds)
 	{
-		for (int32 Step = 0; Step < FMath::CeilToInt(Seconds / 0.01f); ++Step)
-		{
-			++GFrameCounter;
-			World->Tick(LEVELTICK_All, 0.01f);
-		}
+		TestWorld.Advance(Seconds);
 	}
 
 	int32 Count(FGameplayTag Tag) const

@@ -8,12 +8,11 @@
 #include "AbilitySystem/Abilities/ProjectRAbility_SkillTest.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "Components/SceneComponent.h"
-#include "CoreGlobals.h"
-#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "ProjectRGameplayTags.h"
+#include "Tests/Support/ProjectRTestWorld.h"
 #include "Tests/Support/ProjectRTestPawn.h"
 #include "UObject/UnrealType.h"
 
@@ -23,25 +22,15 @@ using namespace ProjectRGameplayTags;
 
 struct FFixture
 {
+	// Declared first so the world outlives fixture cleanup and the other members.
+	FProjectRTestWorld TestWorld;
 	UWorld& World;
 	AProjectRTestPawn& Pawn;
 	UProjectRAbilitySystemComponent& ASC;
 	TArray<bool> CanceledEnds;
 	FDelegateHandle EndHandle;
 
-	static UWorld& CreateWorld()
-	{
-		const UWorld::InitializationValues Values = UWorld::InitializationValues()
-			.AllowAudioPlayback(false).CreatePhysicsScene(false).CreateNavigation(false)
-			.CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
-		UWorld* Result = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Values);
-		GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(Result);
-		Result->InitializeActorsForPlay(FURL());
-		Result->BeginPlay();
-		return *Result;
-	}
-
-	FFixture() : World(CreateWorld()), Pawn(*World.SpawnActor<AProjectRTestPawn>()), ASC(*Pawn.GetProjectRAbilitySystemComponent())
+	FFixture() : World(TestWorld.Get()), Pawn(*World.SpawnActor<AProjectRTestPawn>()), ASC(*Pawn.GetProjectRAbilitySystemComponent())
 	{
 		// The shared test pawn has no root; add one so facing can be observed.
 		USceneComponent* Root = NewObject<USceneComponent>(&Pawn);
@@ -66,8 +55,6 @@ struct FFixture
 	{
 		ASC.OnAbilityEnded.Remove(EndHandle);
 		ASC.CancelAllAbilities();
-		GEngine->DestroyWorldContext(&World);
-		World.DestroyWorld(false);
 	}
 
 	int32 Send(FGameplayTag Tag = Event_Input_Dodge, FGameplayEventData Data = FGameplayEventData())
@@ -78,12 +65,7 @@ struct FFixture
 
 	void Advance(float Seconds)
 	{
-		for (int32 Step = 0; Step < FMath::CeilToInt(Seconds / 0.01f); ++Step)
-		{
-			// TimerManager ticks once per engine frame; never restore the global counter.
-			++GFrameCounter;
-			World.Tick(LEVELTICK_All, 0.01f);
-		}
+		TestWorld.Advance(Seconds);
 	}
 };
 }

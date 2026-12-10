@@ -7,11 +7,10 @@
 #include "AbilitySystem/Abilities/ProjectRAbility_Dodge.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_SkillTest.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
-#include "CoreGlobals.h"
-#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "ProjectRGameplayTags.h"
+#include "Tests/Support/ProjectRTestWorld.h"
 
 namespace ProjectRCombatTests
 {
@@ -27,23 +26,13 @@ struct FEndRecord
 
 struct FFixture
 {
+	// Declared first so the world outlives fixture cleanup and the other members.
+	FProjectRTestWorld TestWorld;
 	UWorld& World;
 	UProjectRAbilitySystemComponent& ASC;
 	TArray<FEndRecord> Ends;
 	FDelegateHandle EndHandle;
 	int32 Granted = 0;
-
-	static UWorld& CreateWorld()
-	{
-		const UWorld::InitializationValues Values = UWorld::InitializationValues()
-			.AllowAudioPlayback(false).CreatePhysicsScene(false).CreateNavigation(false)
-			.CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
-		UWorld* Result = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Values);
-		GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(Result);
-		Result->InitializeActorsForPlay(FURL());
-		Result->BeginPlay();
-		return *Result;
-	}
 
 	static UProjectRAbilitySystemComponent& CreateASC(UWorld& InWorld)
 	{
@@ -57,7 +46,7 @@ struct FFixture
 		return *Component;
 	}
 
-	FFixture() : World(CreateWorld()), ASC(CreateASC(World))
+	FFixture() : World(TestWorld.Get()), ASC(CreateASC(World))
 	{
 		UProjectRAbilitySet* Set = NewObject<UProjectRAbilitySet>();
 		Set->Abilities = {
@@ -79,8 +68,6 @@ struct FFixture
 	{
 		ASC.OnAbilityEnded.Remove(EndHandle);
 		ASC.CancelAllAbilities();
-		GEngine->DestroyWorldContext(&World);
-		World.DestroyWorld(false);
 	}
 
 	int32 Send(FGameplayTag Tag, FGameplayEventData Data = FGameplayEventData())
@@ -91,13 +78,7 @@ struct FFixture
 
 	void Advance(float Seconds = 0.7f)
 	{
-		for (int32 Step = 0; Step < FMath::CeilToInt(Seconds / 0.01f); ++Step)
-		{
-			// TimerManager ticks once per engine frame; these steps run synchronously.
-			// Keep the global frame counter moving forward across tests.
-			++GFrameCounter;
-			World.Tick(LEVELTICK_All, 0.01f);
-		}
+		TestWorld.Advance(Seconds);
 	}
 
 	int32 ActiveCount() const

@@ -3,31 +3,26 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "AbilitySystemComponent.h"
 #include "AIController.h"
-#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "Movement/ProjectRMoveCommandComponent.h"
 #include "ProjectRGameplayTags.h"
+#include "Tests/Support/ProjectRTestWorld.h"
 
 namespace ProjectRMoveCommandTests
 {
 struct FFixture
 {
+	// Declared first so the world outlives fixture cleanup and the other members.
+	FProjectRTestWorld TestWorld;
 	UWorld* World;
 	APawn* Pawn;
 	AAIController* Controller;
 	UAbilitySystemComponent* ASC;
 	UProjectRMoveCommandComponent* Move;
 
-	FFixture()
+	FFixture() : World(&TestWorld.Get())
 	{
-		const UWorld::InitializationValues Values = UWorld::InitializationValues()
-			.AllowAudioPlayback(false).CreatePhysicsScene(false).CreateNavigation(false)
-			.CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false);
-		World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Values);
-		GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
-		World->InitializeActorsForPlay(FURL());
-		World->BeginPlay();
 		Pawn = World->SpawnActor<APawn>();
 		Controller = World->SpawnActor<AAIController>();
 		Controller->Possess(Pawn);
@@ -40,12 +35,6 @@ struct FFixture
 		Move->RegisterComponent();
 		// A mapless game world has no game mode to dispatch actor BeginPlay.
 		if (!Pawn->HasActorBegunPlay()) { Pawn->DispatchBeginPlay(); }
-	}
-
-	~FFixture()
-	{
-		GEngine->DestroyWorldContext(World);
-		World->DestroyWorld(false);
 	}
 
 	EProjectRMoveRequestResult RequestPath(FAutomationTestBase& Test)
