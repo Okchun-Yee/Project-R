@@ -5,16 +5,23 @@
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 
-UWorld& FProjectRTestWorld::CreateWorld()
+UWorld& FProjectRTestWorld::CreateWorld(bool bCreatePhysicsScene)
 {
 	const UWorld::InitializationValues Values = UWorld::InitializationValues()
 		.AllowAudioPlayback(false).CreatePhysicsScene(false).CreateNavigation(false)
 		.CreateAISystem(false).ShouldSimulatePhysics(false).SetTransactional(false)
 		.InitializeScenes(false).CreateFXSystem(false).RequiresHitProxies(false);
-	return *UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Values);
+	UWorld* NewWorld = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Values);
+	if (bCreatePhysicsScene)
+	{
+		// InitializeScenes(false) skips automatic physics creation too. Create only physics,
+		// before actors register their colliders, without allocating a renderer scene.
+		NewWorld->CreatePhysicsScene(NewWorld->GetWorldSettings());
+	}
+	return *NewWorld;
 }
 
-FProjectRTestWorld::FProjectRTestWorld() : World(CreateWorld())
+FProjectRTestWorld::FProjectRTestWorld(bool bCreatePhysicsScene) : World(CreateWorld(bCreatePhysicsScene))
 {
 	GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(&World);
 	World.InitializeActorsForPlay(FURL());

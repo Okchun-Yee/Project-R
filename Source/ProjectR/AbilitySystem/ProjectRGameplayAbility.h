@@ -39,6 +39,8 @@ protected:
 	void StartActionPhase(UAnimMontage* Montage, float PlayRate, float FallbackDuration);
 	// Called once when the action phase ends normally. Default ends the ability as Finished.
 	virtual void OnActionPhaseFinished();
+	virtual void OnHitWindowBegin();
+	virtual void OnHitWindowEnd();
 	// Clears per-activation state. Called on every activation; overrides must call Super.
 	virtual void ResetRuntimeState();
 	// Adds a loose tag to the owner's ASC and records it so EndAbility removes it.
@@ -61,9 +63,9 @@ private:
 	UFUNCTION()
 	void OnActionSafetyNet();			// Phase outlived its expected length: ends as Failed.
 
-	// Hit window begin/end from the anim notify state; accepted only for this phase's montage. Logs only for now.
+	// Hit window begin/end from the anim notify state; accepted only for this phase's montage.
 	UFUNCTION()
-	void OnHitWindowEvent(FGameplayEventData Payload);	
+	void OnHitWindowEvent(FGameplayEventData Payload);
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimMontage> ActionPhaseMontage;
 	bool bActionPhaseRunning = false;

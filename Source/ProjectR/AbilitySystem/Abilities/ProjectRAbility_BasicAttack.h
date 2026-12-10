@@ -15,6 +15,16 @@ protected:
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
 	virtual void ResetRuntimeState() override;
 	virtual void OnActionPhaseFinished() override;
+	virtual void OnHitWindowBegin() override;
+
+	UPROPERTY(EditDefaultsOnly, Category="Tuning", meta=(ClampMin="0"))
+	float Damage = 10.f;
+	UPROPERTY(EditDefaultsOnly, Category="Tuning", meta=(ClampMin="0"))
+	float HitRange = 150.f;
+	UPROPERTY(EditDefaultsOnly, Category="Tuning", meta=(ClampMin="0"))
+	float HitRadius = 60.f;
+	UPROPERTY(EditDefaultsOnly, Category="Debug")
+	bool bDrawHitSweep = false;
 
 	UPROPERTY(EditDefaultsOnly, Category="Animation")
 	TObjectPtr<UAnimMontage> Montage;

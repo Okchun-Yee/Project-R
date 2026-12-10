@@ -11,7 +11,8 @@ UProjectRGameplayAbility::UProjectRGameplayAbility()
 {
 	ActivationBlockedTags.AddTag(ProjectRGameplayTags::State_Dead);
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
-	CooldownGameplayEffectClass = UProjectRGameplayEffect_Cooldown::StaticClass();
+	// CooldownGameplayEffectClass stays empty: the engine validator requires static granted tags,
+	// but cooldown tags are added per spec in ApplyCooldown.
 }
 
 const FGameplayTagContainer* UProjectRGameplayAbility::GetCooldownTags() const
@@ -35,7 +36,7 @@ void UProjectRGameplayAbility::ApplyCooldown(const FGameplayAbilitySpecHandle Ha
 	{
 		return;
 	}
-	FGameplayEffectSpecHandle Spec = MakeOutgoingGameplayEffectSpec(Handle, ActorInfo, ActivationInfo, CooldownGameplayEffectClass, GetAbilityLevel(Handle, ActorInfo));
+	FGameplayEffectSpecHandle Spec = MakeOutgoingGameplayEffectSpec(Handle, ActorInfo, ActivationInfo, UProjectRGameplayEffect_Cooldown::StaticClass(), GetAbilityLevel(Handle, ActorInfo));
 	if (Spec.IsValid())
 	{
 		// SetByCaller lets one effect use each ability's configured duration.
@@ -222,5 +223,21 @@ void UProjectRGameplayAbility::OnHitWindowEvent(FGameplayEventData Payload)
 	if (IsActive() && bActionPhaseRunning && ActionPhaseMontage && Payload.OptionalObject == ActionPhaseMontage)
 	{
 		UE_LOG(LogProjectRAbility, Log, TEXT("%s received %s"), *GetClass()->GetName(), *Payload.EventTag.ToString());
+		if (Payload.EventTag == ProjectRGameplayTags::Event_Montage_HitWindowBegin)
+		{
+			OnHitWindowBegin();
+		}
+		else if (Payload.EventTag == ProjectRGameplayTags::Event_Montage_HitWindowEnd)
+		{
+			OnHitWindowEnd();
+		}
 	}
+}
+
+void UProjectRGameplayAbility::OnHitWindowBegin()
+{
+}
+
+void UProjectRGameplayAbility::OnHitWindowEnd()
+{
 }

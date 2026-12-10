@@ -9,7 +9,7 @@ class UWorld;
 class FProjectRTestWorld
 {
 public:
-	FProjectRTestWorld();
+	explicit FProjectRTestWorld(bool bCreatePhysicsScene = false);
 	~FProjectRTestWorld();
 
 	FProjectRTestWorld(const FProjectRTestWorld&) = delete;
@@ -19,7 +19,7 @@ public:
 	void Advance(float Seconds, float Step = 0.01f);
 
 private:
-	static UWorld& CreateWorld();
+	static UWorld& CreateWorld(bool bCreatePhysicsScene);
 	UWorld& World;
 };
 #endif
