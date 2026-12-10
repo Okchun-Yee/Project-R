@@ -1,5 +1,6 @@
 #include "AbilitySystem/ProjectRGameplayAbility.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
+#include "AbilitySystem/Effects/ProjectRGameplayEffect_Cooldown.h"
 #include "Abilities/Tasks/AbilityTask_PlayMontageAndWait.h"
 #include "Abilities/Tasks/AbilityTask_WaitDelay.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
@@ -9,6 +10,39 @@
 UProjectRGameplayAbility::UProjectRGameplayAbility()
 {
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
+	CooldownGameplayEffectClass = UProjectRGameplayEffect_Cooldown::StaticClass();
+}
+
+const FGameplayTagContainer* UProjectRGameplayAbility::GetCooldownTags() const
+{
+	CooldownTags.Reset();
+	if (CooldownDuration > 0.f && CooldownTag.IsValid())
+	{
+		CooldownTags.AddTag(CooldownTag);
+	}
+	return &CooldownTags;
+}
+
+bool UProjectRGameplayAbility::CheckCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, FGameplayTagContainer* OptionalRelevantTags) const
+{
+	return CooldownDuration <= 0.f || !CooldownTag.IsValid() || Super::CheckCooldown(Handle, ActorInfo, OptionalRelevantTags);
+}
+
+void UProjectRGameplayAbility::ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo) const
+{
+	if (CooldownDuration <= 0.f || !CooldownTag.IsValid())
+	{
+		return;
+	}
+	FGameplayEffectSpecHandle Spec = MakeOutgoingGameplayEffectSpec(Handle, ActorInfo, ActivationInfo, CooldownGameplayEffectClass, GetAbilityLevel(Handle, ActorInfo));
+	if (Spec.IsValid())
+	{
+		// SetByCaller lets one effect use each ability's configured duration.
+		Spec.Data->SetSetByCallerMagnitude(ProjectRGameplayTags::SetByCaller_Cooldown, CooldownDuration);
+		// Grant the ability-specific blocking tag for this spec's lifetime only.
+		Spec.Data->DynamicGrantedTags.AddTag(CooldownTag);
+		ApplyGameplayEffectSpecToOwner(Handle, ActorInfo, ActivationInfo, Spec);
+	}
 }
 
 void UProjectRGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)

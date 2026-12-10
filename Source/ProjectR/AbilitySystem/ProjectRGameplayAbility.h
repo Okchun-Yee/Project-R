@@ -17,8 +17,16 @@ public:
 	UProjectRGameplayAbility();
 	const TArray<FAbilityTriggerData>& GetClassAbilityTriggers() const { return AbilityTriggers; }
 	const FGameplayEventData& GetActivationEventData() const { return ActivationEventData; }
+	virtual const FGameplayTagContainer* GetCooldownTags() const override;
+	virtual bool CheckCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, FGameplayTagContainer* OptionalRelevantTags = nullptr) const override;
+	virtual void ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo) const override;
 
 protected:
+	UPROPERTY(EditDefaultsOnly, Category="Cooldown", meta=(ClampMin="0"))
+	float CooldownDuration = 0.f;
+	UPROPERTY(EditDefaultsOnly, Category="Cooldown")
+	FGameplayTag CooldownTag;
+
 	// Resets per-activation state (instances are reused), stores the trigger payload, then calls Super.
 	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
 	// On the real end only (not deferred by a scope lock): stops the action phase, logs the reason, removes direct tags.
@@ -41,6 +49,9 @@ protected:
 	void EndAbilityWithReason(EProjectRAbilityEndReason Reason, const TCHAR* Detail);
 
 private:
+	// Rebuilt from Blueprint defaults on each query; never mutate the shared effect CDO.
+	mutable FGameplayTagContainer CooldownTags;
+
 	UFUNCTION()
 	void HandleActionPhaseFinished();	// Montage blend-out/completion or fallback timer: runs OnActionPhaseFinished once.
 	UFUNCTION()
