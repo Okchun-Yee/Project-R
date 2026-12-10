@@ -2,8 +2,6 @@
 
 #include "ProjectRCharacter.h"
 #include "Movement/ProjectRMoveCommandComponent.h"
-#include "AbilitySystem/ProjectRAbilitySystemComponent.h"
-#include "AbilitySystem/ProjectRAbilitySet.h"
 #include "AbilitySystem/ProjectRActionStateViewComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Camera/CameraComponent.h"
@@ -17,8 +15,6 @@
 
 AProjectRCharacter::AProjectRCharacter()
 {
-	AbilitySystemComponent = CreateDefaultSubobject<UProjectRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
-
 	ActionStateViewComponent = CreateDefaultSubobject<UProjectRActionStateViewComponent>(TEXT("ActionStateViewComponent"));
 
 	MoveCommandComponent = CreateDefaultSubobject<UProjectRMoveCommandComponent>(TEXT("MoveCommandComponent"));
@@ -64,34 +60,6 @@ AProjectRCharacter::AProjectRCharacter()
 	// Activate ticking in order to update the cursor every frame.
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = true;
-}
-
-UAbilitySystemComponent* AProjectRCharacter::GetAbilitySystemComponent() const
-{
-	return AbilitySystemComponent.Get();
-}
-
-void AProjectRCharacter::PossessedBy(AController* NewController)
-{
-	Super::PossessedBy(NewController);
-
-	AbilitySystemComponent->InitAbilityActorInfo(this, this);
-
-	int32 GrantedAbilities = 0;
-	if (!bStartupAbilitiesGranted)
-	{
-		if (StartupAbilitySet)
-		{
-			GrantedAbilities = StartupAbilitySet->GiveToAbilitySystem(*AbilitySystemComponent);
-		}
-		else
-		{
-			UE_LOG(LogProjectRAbility, Warning, TEXT("No startup ability set on %s"), *GetName());
-		}
-		bStartupAbilitiesGranted = true;
-	}
-
-	UE_LOG(LogProjectRAbility, Log, TEXT("ASC initialized on %s, granted %d abilities"), *GetName(), GrantedAbilities);
 }
 
 void AProjectRCharacter::BeginPlay()
