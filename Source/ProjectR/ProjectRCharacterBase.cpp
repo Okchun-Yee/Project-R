@@ -1,10 +1,15 @@
 #include "ProjectRCharacterBase.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
 #include "AbilitySystem/ProjectRAbilitySet.h"
+#include "AbilitySystem/ProjectRAttributeSet.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "ProjectRGameplayTags.h"
 
 AProjectRCharacterBase::AProjectRCharacterBase()
 {
 	AbilitySystemComponent = CreateDefaultSubobject<UProjectRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
+	AttributeSet = CreateDefaultSubobject<UProjectRAttributeSet>(TEXT("AttributeSet"));
 }
 
 UAbilitySystemComponent* AProjectRCharacterBase::GetAbilitySystemComponent() const
@@ -17,6 +22,16 @@ void AProjectRCharacterBase::PossessedBy(AController* NewController)
 	Super::PossessedBy(NewController);
 
 	AbilitySystemComponent->InitAbilityActorInfo(this, this);
+
+	if (!bAttributesInitialized)
+	{
+		AttributeSet->OnOutOfHealth.AddUObject(this, &AProjectRCharacterBase::HandleDeath);
+		const float InitialMaxHealth = FMath::Max(1.f, GetInitialMaxHealth());
+		AttributeSet->SetMaxHealth(InitialMaxHealth);
+		AttributeSet->SetHealth(InitialMaxHealth);
+		bAttributesInitialized = true;
+		UE_LOG(LogProjectRAbility, Log, TEXT("Attributes initialized on %s: MaxHealth %g"), *GetName(), InitialMaxHealth);
+	}
 
 	int32 GrantedAbilities = 0;
 	if (!bStartupAbilitiesGranted)
@@ -33,4 +48,29 @@ void AProjectRCharacterBase::PossessedBy(AController* NewController)
 	}
 
 	UE_LOG(LogProjectRAbility, Log, TEXT("ASC initialized on %s, granted %d abilities"), *GetName(), GrantedAbilities);
+}
+
+float AProjectRCharacterBase::GetInitialMaxHealth() const
+{
+	return DefaultMaxHealth;
+}
+
+bool AProjectRCharacterBase::IsDead() const
+{
+	return AbilitySystemComponent->HasMatchingGameplayTag(ProjectRGameplayTags::State_Dead);
+}
+
+void AProjectRCharacterBase::HandleDeath()
+{
+	if (IsDead())
+	{
+		return;
+	}
+
+	AbilitySystemComponent->AddLooseGameplayTag(ProjectRGameplayTags::State_Dead);
+	AbilitySystemComponent->CancelAllAbilities();
+	GetCharacterMovement()->StopMovementImmediately();
+	GetCharacterMovement()->DisableMovement();
+	GetCapsuleComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	UE_LOG(LogProjectRAbility, Log, TEXT("%s died"), *GetName());
 }

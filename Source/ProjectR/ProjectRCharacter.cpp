@@ -15,6 +15,8 @@
 
 AProjectRCharacter::AProjectRCharacter()
 {
+	TeamId = FGenericTeamId(0);
+
 	ActionStateViewComponent = CreateDefaultSubobject<UProjectRActionStateViewComponent>(TEXT("ActionStateViewComponent"));
 
 	MoveCommandComponent = CreateDefaultSubobject<UProjectRMoveCommandComponent>(TEXT("MoveCommandComponent"));

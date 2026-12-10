@@ -1,0 +1,22 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "ProjectRCharacterBase.h"
+#include "ProjectREnemy.generated.h"
+
+class UProjectREnemyData;
+
+UCLASS()
+class PROJECTR_API AProjectREnemy : public AProjectRCharacterBase
+{
+	GENERATED_BODY()
+
+public:
+	AProjectREnemy();
+
+protected:
+	UPROPERTY(EditDefaultsOnly, Category="Enemy")
+	TObjectPtr<UProjectREnemyData> EnemyData;
+
+	virtual float GetInitialMaxHealth() const override;
+};

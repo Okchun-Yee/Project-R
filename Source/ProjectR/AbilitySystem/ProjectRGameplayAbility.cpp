@@ -9,6 +9,7 @@
 
 UProjectRGameplayAbility::UProjectRGameplayAbility()
 {
+	ActivationBlockedTags.AddTag(ProjectRGameplayTags::State_Dead);
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
 	CooldownGameplayEffectClass = UProjectRGameplayEffect_Cooldown::StaticClass();
 }
