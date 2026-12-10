@@ -94,8 +94,10 @@ protected:
 	void OnSetDestinationReleased();
 	void OnCameraZoomTriggered(const FInputActionValue& Value);
 	void OnCombatPressed(EProjectRInputIntent Intent);
+	void OnAttackTriggered();
 	void OnAttackReleased();
 	FVector GetCombatInputLocation() const;
+	AActor* GetCombatInputTarget() const;
 
 	UProjectRMoveCommandComponent* FindMoveCommandComponent();
 

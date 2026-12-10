@@ -79,6 +79,7 @@ void AProjectRPlayerController::SetupInputComponent()
 			BindCombat(DodgeAction, EProjectRInputIntent::Dodge, TEXT("DodgeAction"));
 			if (AttackAction)
 			{
+				EnhancedInputComponent->BindAction(AttackAction, ETriggerEvent::Triggered, this, &AProjectRPlayerController::OnAttackTriggered);
 				EnhancedInputComponent->BindAction(AttackAction, ETriggerEvent::Completed, this, &AProjectRPlayerController::OnAttackReleased);
 				EnhancedInputComponent->BindAction(AttackAction, ETriggerEvent::Canceled, this, &AProjectRPlayerController::OnAttackReleased);
 			}
@@ -167,12 +168,27 @@ FVector AProjectRPlayerController::GetCombatInputLocation() const
 
 void AProjectRPlayerController::OnCombatPressed(EProjectRInputIntent Intent)
 {
-	InputRouter->HandleIntent(Intent, GetCombatInputLocation());
+	AActor* Target = GetCombatInputTarget();
+	InputRouter->HandleIntent(Intent, Target ? Target->GetActorLocation() : GetCombatInputLocation(), Target);
+}
+
+void AProjectRPlayerController::OnAttackTriggered()
+{
+	AActor* Target = GetCombatInputTarget();
+	InputRouter->UpdateHeldAttack(Target ? Target->GetActorLocation() : GetCombatInputLocation(), Target);
 }
 
 void AProjectRPlayerController::OnAttackReleased()
 {
-	InputRouter->HandleIntent(EProjectRInputIntent::AttackReleased, GetCombatInputLocation());
+	AActor* Target = GetCombatInputTarget();
+	InputRouter->HandleIntent(EProjectRInputIntent::AttackReleased, Target ? Target->GetActorLocation() : GetCombatInputLocation(), Target);
+}
+
+AActor* AProjectRPlayerController::GetCombatInputTarget() const
+{
+	FHitResult Hit;
+	const TArray<TEnumAsByte<EObjectTypeQuery>> ObjectTypes = {UEngineTypes::ConvertToObjectType(ECC_Pawn)};
+	return GetHitResultUnderCursorForObjects(ObjectTypes, true, Hit) ? Cast<APawn>(Hit.GetActor()) : nullptr;
 }
 
 void AProjectRPlayerController::UpdateCachedDestination()

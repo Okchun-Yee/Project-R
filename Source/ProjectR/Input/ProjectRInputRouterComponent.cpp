@@ -69,6 +69,7 @@ void UProjectRInputRouterComponent::ResetPawn()
 	bAttackHeld = false;
 	bRepeatAfterNormalAttack = false;
 	LastAttackLocation = FVector::ZeroVector;
+	LastAttackTarget.Reset();
 	ASC = nullptr;
 	StateView = nullptr;
 	MoveCommand = nullptr;
@@ -145,33 +146,41 @@ bool UProjectRInputRouterComponent::CanStartMove()
 	return State == EProjectRActionState::None || State == EProjectRActionState::Aiming;
 }
 
-void UProjectRInputRouterComponent::Store(EProjectRInputIntent Intent, const FVector& Location)
+void UProjectRInputRouterComponent::Store(EProjectRInputIntent Intent, const FVector& Location, AActor* Target)
 {
 	ExpireSlot();
 	if (Slot.IsSet()) { UE_LOG(LogProjectR, Log, TEXT("Router buffer replacement: %s -> %s"), IntentName(Slot->Intent), IntentName(Intent)); }
-	Slot = FSlot{Intent, Location, GetWorld()->GetTimeSeconds() + FMath::Max(0.f, BufferWindow), false};
+	Slot = FSlot{Intent, Location, GetWorld()->GetTimeSeconds() + FMath::Max(0.f, BufferWindow), Target, false};
 }
 
-void UProjectRInputRouterComponent::SendEvent(FGameplayTag Tag, const FVector& Location)
+void UProjectRInputRouterComponent::SendEvent(FGameplayTag Tag, const FVector& Location, AActor* Target)
 {
 	FGameplayEventData Payload;
 	Payload.EventTag = Tag;
-	FGameplayAbilityTargetData_LocationInfo* Target = new FGameplayAbilityTargetData_LocationInfo();
-	Target->TargetLocation.LocationType = EGameplayAbilityTargetingLocationType::LiteralTransform;
-	Target->TargetLocation.LiteralTransform.SetLocation(Location);
-	Payload.TargetData.Add(Target);
+	Payload.Target = IsValid(Target) ? Target : nullptr;
+	FGameplayAbilityTargetData_LocationInfo* LocationData = new FGameplayAbilityTargetData_LocationInfo();
+	LocationData->TargetLocation.LocationType = EGameplayAbilityTargetingLocationType::LiteralTransform;
+	LocationData->TargetLocation.LiteralTransform.SetLocation(Location);
+	Payload.TargetData.Add(LocationData);
 	ASC->HandleGameplayEvent(Tag, &Payload);
 }
 
-bool UProjectRInputRouterComponent::HandleIntent(EProjectRInputIntent Intent, const FVector& Location)
+void UProjectRInputRouterComponent::UpdateHeldAttack(const FVector& Location, AActor* Target)
+{
+	if (!bAttackHeld) { return; }
+	LastAttackLocation = Location;
+	LastAttackTarget = Target;
+}
+
+bool UProjectRInputRouterComponent::HandleIntent(EProjectRInputIntent Intent, const FVector& Location, AActor* Target)
 {
 	if (Intent == EProjectRInputIntent::AttackReleased) { bAttackHeld = false; }
 	if (!ResolvePawn()) { return false; }
 	ExpireSlot();
-	return Route(Intent, Location, false);
+	return Route(Intent, Location, false, Target);
 }
 
-bool UProjectRInputRouterComponent::Route(EProjectRInputIntent Intent, const FVector& Location, bool bFromSlot)
+bool UProjectRInputRouterComponent::Route(EProjectRInputIntent Intent, const FVector& Location, bool bFromSlot, AActor* Target)
 {
 	using namespace ProjectRGameplayTags;
 	const EProjectRActionState State = StateView->GetActionState();
@@ -189,7 +198,7 @@ bool UProjectRInputRouterComponent::Route(EProjectRInputIntent Intent, const FVe
 	UE_LOG(LogProjectR, Log, TEXT("Router %s state=%s decision=%s"), IntentName(Intent), *UEnum::GetValueAsString(State), Decision);
 	if (Intent == EProjectRInputIntent::AttackReleased)
 	{
-		if (State == EProjectRActionState::BasicAttack) { SendEvent(Event_Input_AttackReleased, Location); }
+		if (State == EProjectRActionState::BasicAttack) { SendEvent(Event_Input_AttackReleased, Location, Target); }
 		return false;
 	}
 	// Flush never refreshes a timestamp or turns a released buffered attack into a held input.
@@ -199,11 +208,12 @@ bool UProjectRInputRouterComponent::Route(EProjectRInputIntent Intent, const FVe
 	{
 		bAttackHeld = true;
 		LastAttackLocation = Location;
+		LastAttackTarget = Target;
 	}
-	if (bBuffer) { Store(Intent, Location); return false; }
+	if (bBuffer) { Store(Intent, Location, Target); return false; }
 	if (Intent == EProjectRInputIntent::Move && State == EProjectRActionState::BasicAttack)
 	{
-		Store(Intent, Location);
+		Store(Intent, Location, Target);
 		SendEvent(Event_Input_MoveRequested, Location);
 		return false;
 	}
@@ -231,7 +241,7 @@ bool UProjectRInputRouterComponent::Route(EProjectRInputIntent Intent, const FVe
 	case EProjectRInputIntent::Dodge: Tag = Event_Input_Dodge; break;
 	default: return false;
 	}
-	SendEvent(Tag, Location);
+	SendEvent(Tag, Location, Target);
 	return false;
 }
 
@@ -269,7 +279,7 @@ void UProjectRInputRouterComponent::Flush()
 		const FSlot Entry = Slot.GetValue();
 		if (Entry.Intent != EProjectRInputIntent::Move || Entry.bMoveReady)
 		{
-			const bool bMoveAccepted = Route(Entry.Intent, Entry.Location, true);
+			const bool bMoveAccepted = Route(Entry.Intent, Entry.Location, true, Entry.Target.Get());
 			UE_LOG(LogProjectR, Log, TEXT("Router flush %s: %s"), IntentName(Entry.Intent), Slot.IsSet() ? TEXT("kept") : TEXT("dispatched"));
 			if (Entry.Intent == EProjectRInputIntent::Move && !Slot.IsSet())
 			{
@@ -281,7 +291,7 @@ void UProjectRInputRouterComponent::Flush()
 	}
 	if (bRepeat && bAttackHeld)
 	{
-		Route(EProjectRInputIntent::Attack, LastAttackLocation, false);
+		Route(EProjectRInputIntent::Attack, LastAttackLocation, false, LastAttackTarget.Get());
 		UE_LOG(LogProjectR, Log, TEXT("Router flush: held attack routed"));
 	}
 	else { UE_LOG(LogProjectR, Log, TEXT("Router flush: empty")); }

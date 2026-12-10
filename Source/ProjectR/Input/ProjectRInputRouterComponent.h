@@ -24,7 +24,8 @@ public:
 	UProjectRInputRouterComponent();
 
 	// True only when this call actually submits an accepted path move (for the cursor FX).
-	bool HandleIntent(EProjectRInputIntent Intent, const FVector& Location);
+	bool HandleIntent(EProjectRInputIntent Intent, const FVector& Location, AActor* Target = nullptr);
+	void UpdateHeldAttack(const FVector& Location, AActor* Target = nullptr);
 	bool CanStartMove();
 	TOptional<EProjectRInputIntent> GetBufferedIntent() const;
 	float GetBufferedTimeRemaining() const;
@@ -58,6 +59,7 @@ private:
 		EProjectRInputIntent Intent;
 		FVector Location;
 		double ExpiresAt;
+		TWeakObjectPtr<AActor> Target;
 		bool bMoveReady = false;
 	};
 	// Lazy expiry keeps the gameplay logic independent of debug ticking.
@@ -65,6 +67,8 @@ private:
 	FDelegateHandle AbilityEndedHandle;
 	FTimerHandle FlushTimer;
 	FVector LastAttackLocation = FVector::ZeroVector;
+	UPROPERTY(Transient)
+	TWeakObjectPtr<AActor> LastAttackTarget;
 	bool bAttackHeld = false;
 	bool bRepeatAfterNormalAttack = false;
 	bool bLoggedMissingPieces = false;
@@ -74,9 +78,9 @@ private:
 	void OnPawnChanged(APawn* OldPawn, APawn* NewPawn);
 	void ResetPawn();
 	void ExpireSlot() const;
-	void Store(EProjectRInputIntent Intent, const FVector& Location);
-	bool Route(EProjectRInputIntent Intent, const FVector& Location, bool bFromSlot);
-	void SendEvent(FGameplayTag Tag, const FVector& Location);
+	void Store(EProjectRInputIntent Intent, const FVector& Location, AActor* Target);
+	bool Route(EProjectRInputIntent Intent, const FVector& Location, bool bFromSlot, AActor* Target);
+	void SendEvent(FGameplayTag Tag, const FVector& Location, AActor* Target = nullptr);
 	void OnAbilityEnded(const FAbilityEndedData& Data);
 	void Flush();
 };
