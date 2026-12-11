@@ -16,7 +16,7 @@ struct PROJECTR_API FProjectRAbilitySetEntry
 	UPROPERTY(EditDefaultsOnly)
 	TSubclassOf<UProjectRGameplayAbility> AbilityClass;
 
-	UPROPERTY(EditDefaultsOnly, meta=(Categories="Event.Input,Event.Hit.React"))
+	UPROPERTY(EditDefaultsOnly, meta=(Categories="Event.Input,Event.Hit.React,Event.AI"))
 	FGameplayTag TriggerEventTag;
 };
 

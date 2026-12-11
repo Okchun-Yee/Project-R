@@ -1,4 +1,5 @@
 #include "Enemy/ProjectREnemy.h"
+#include "AI/ProjectREnemyAIController.h"
 #include "Enemy/ProjectREnemyData.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
 #include "Animation/AnimInstance.h"
@@ -8,6 +9,7 @@
 AProjectREnemy::AProjectREnemy()
 {
 	TeamId = FGenericTeamId(1);
+	AIControllerClass = AProjectREnemyAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 }
 

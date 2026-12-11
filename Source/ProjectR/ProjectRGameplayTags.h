@@ -4,6 +4,8 @@
 
 namespace ProjectRGameplayTags
 {
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Event_AI_Attack);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(AI_State_Combat);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_BasicAttack);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Skill);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Ability_Dodge);

@@ -1,6 +1,6 @@
 # GUIDE-ContentStructure
 
-Version: 0.3 (2026-12-09). Folder layout and asset naming under `Content/`.
+Version: 0.4 (2026-12-11). Folder layout and asset naming under `Content/`.
 
 Based on the Allar Unreal Engine style guide (https://github.com/Allar/ue5-style-guide, section 1 "Asset Naming Conventions" and section 2 "Content Directory Structure"), adapted for this project. Where this guide and the style guide differ, this guide applies.
 
@@ -14,9 +14,10 @@ Content/
     Core/                   Blueprint children of the core C++ classes (GameMode, Character, PlayerController)
     Input/                  Input actions and mapping contexts
     Abilities/              Ability sets; later ability, effect, and cue Blueprints
+    AI/                     StateTrees shared by several enemies (common tree, combat subtrees); a tree used by one enemy lives in that enemy's folder
     Characters/
       Player/
-      Enemies/
+      Enemy/
     UI/
     Maps/                   Every map, in subfolders if needed
     Material/               Shared materials not owned by one feature: master materials, material functions, utility textures
@@ -61,8 +62,10 @@ Pattern: `Prefix_BaseAssetName_Variant`. Base names are PascalCase.
 | Gameplay Ability / Effect / Cue Notify Blueprint | `GA_` / `GE_` / `GCN_` | `GA_BasicAttack` |
 | Niagara System | `NS_` | `NS_Hit` |
 | Map | `Lvl_` (template convention), inside `Maps/` | `Lvl_Arena01` |
+| State Tree | `ST_` | `ST_Enemy_Common` |
 
 (User Decision: 2026-12-08: `DA_` for every data asset, `DT_` for data tables.)
+(User Decision: 2026-12-11: `ST_` for State Trees; shared enemy trees in `ProjectR/AI/`; enemy folder is `Characters/Enemy/`.)
 
 - A data asset name continues with its class role so assets of different classes stay apart: `DA_AbilitySet_*` for `UProjectRAbilitySet`.
 - Gameplay ability, effect, and cue Blueprints use `GA_`, `GE_`, and `GCN_` (the Lyra sample convention). A Blueprint that only fills in a C++ ability class takes the C++ name without the `ProjectRAbility_` part: `GA_BasicAttack` for `UProjectRAbility_BasicAttack`. (User Decision: 2026-12-09)

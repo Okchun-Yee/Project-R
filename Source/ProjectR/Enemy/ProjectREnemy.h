@@ -13,6 +13,7 @@ class PROJECTR_API AProjectREnemy : public AProjectRCharacterBase
 
 public:
 	AProjectREnemy();
+	const UProjectREnemyData* GetEnemyData() const { return EnemyData; }
 
 protected:
 	UPROPERTY(EditDefaultsOnly, Category="Enemy")

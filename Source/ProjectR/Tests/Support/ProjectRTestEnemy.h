@@ -1,0 +1,45 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "AI/ProjectREnemyAIController.h"
+#include "AbilitySystem/ProjectRGameplayAbility.h"
+#include "Enemy/ProjectREnemy.h"
+#include "ProjectRTestEnemy.generated.h"
+
+// Native fixtures avoid enemy Blueprints and StateTree assets in automation.
+UCLASS(NotPlaceable, NotBlueprintable, Transient)
+class AProjectRTestEnemy : public AProjectREnemy
+{
+	GENERATED_BODY()
+public:
+#if WITH_DEV_AUTOMATION_TESTS
+	void SetTestEnemyData(UProjectREnemyData* Data);
+#endif
+};
+
+UCLASS(NotPlaceable, NotBlueprintable, Transient)
+class AProjectRTestEnemyAIController : public AProjectREnemyAIController
+{
+	GENERATED_BODY()
+public:
+#if WITH_DEV_AUTOMATION_TESTS
+	int32 StopCount = 0;
+protected:
+	virtual void StopEnemyLogic(const FString& Reason) override;
+#endif
+};
+
+UCLASS(NotBlueprintable, Transient)
+class UProjectRTestEnemyAttack : public UProjectRGameplayAbility
+{
+	GENERATED_BODY()
+public:
+#if WITH_DEV_AUTOMATION_TESTS
+	bool bEndImmediately = false;
+	int32 ActivationCount = 0;
+	void FinishAttack();
+protected:
+	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+		const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
+#endif
+};

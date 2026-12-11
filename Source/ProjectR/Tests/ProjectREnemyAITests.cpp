@@ -1,0 +1,283 @@
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "AI/StateTree/ProjectRStateTreeTask_ActivateAttack.h"
+#include "AbilitySystem/ProjectRAbilitySet.h"
+#include "AbilitySystem/ProjectRAbilitySystemComponent.h"
+#include "Components/StateTreeAIComponent.h"
+#include "Enemy/ProjectREnemyData.h"
+#include "Engine/Engine.h"
+#include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "ProjectRGameplayTags.h"
+#include "Tests/Support/ProjectRTestCharacter.h"
+#include "Tests/Support/ProjectRTestEnemy.h"
+#include "Tests/Support/ProjectRTestWorld.h"
+
+namespace ProjectREnemyAITests
+{
+using namespace ProjectRGameplayTags;
+
+struct FFixture
+{
+	FProjectRTestWorld TestWorld;
+	UProjectREnemyData* Data = nullptr;
+	AProjectRTestEnemy* Enemy = nullptr;
+	AProjectRTestEnemyAIController* Controller = nullptr;
+	AProjectRTestCharacter* Player = nullptr;
+	APlayerController* PlayerController = nullptr;
+	UProjectRAbilitySystemComponent* ASC = nullptr;
+
+	explicit FFixture(bool bLocalPlayer = true)
+	{
+		UWorld& World = TestWorld.Get();
+		Enemy = World.SpawnActorDeferred<AProjectRTestEnemy>(AProjectRTestEnemy::StaticClass(), FTransform::Identity,
+			nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		Enemy->AutoPossessAI = EAutoPossessAI::Disabled;
+		Data = NewObject<UProjectREnemyData>(Enemy);
+		Enemy->SetTestEnemyData(Data);
+		Enemy->FinishSpawning(FTransform::Identity);
+		Controller = World.SpawnActor<AProjectRTestEnemyAIController>();
+		Controller->Possess(Enemy);
+		ASC = CastChecked<UProjectRAbilitySystemComponent>(Enemy->GetAbilitySystemComponent());
+		Player = World.SpawnActor<AProjectRTestCharacter>();
+		Player->SetTestTeamId(FGenericTeamId(0));
+		PlayerController = World.SpawnActor<APlayerController>();
+		// UE 5.8 identifies a local PC by its ULocalPlayer in a world with no net driver.
+		if (bLocalPlayer) { PlayerController->Player = NewObject<ULocalPlayer>(GEngine); }
+		PlayerController->Possess(Player);
+		MovePlayer(100.f);
+	}
+
+	~FFixture()
+	{
+		ASC->CancelAllAbilities();
+		Controller->UnPossess();
+		PlayerController->UnPossess();
+	}
+
+	void MovePlayer(float Distance, float Height = 0.f)
+	{
+		Player->SetActorLocation(Enemy->GetActorLocation() + FVector(Distance, 0.f, Height));
+		Controller->UpdateTarget();
+	}
+
+	void EnableDetection()
+	{
+		Data->DetectionRadius = 100.f;
+		Data->LoseRadius = 200.f;
+		Data->AttackRange = 100.f;
+		Controller->UpdateTarget();
+	}
+
+	UProjectRTestEnemyAttack* GrantAttack()
+	{
+		UProjectRAbilitySet* Set = NewObject<UProjectRAbilitySet>();
+		Set->Abilities = {{UProjectRTestEnemyAttack::StaticClass(), Event_AI_Attack}};
+		if (Set->GiveToAbilitySystem(*ASC) != 1) { return nullptr; }
+		return Cast<UProjectRTestEnemyAttack>(ASC->FindAbilitySpecFromClass(UProjectRTestEnemyAttack::StaticClass())->GetPrimaryInstance());
+	}
+};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectREnemyAIDefaultsTest, "ProjectR.EnemyAI.Defaults", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectREnemyAIDefaultsTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyAITests;
+	FFixture F;
+	TestNull(TEXT("Default common tree"), F.Data->StateTree.Get());
+	TestNull(TEXT("Default combat tree"), F.Data->CombatStateTree.Get());
+	TestFalse(TEXT("Default data detects no target"), F.Controller->HasTarget());
+	TestFalse(TEXT("Default data is never in attack range"), F.Controller->IsInAttackRange());
+	TestNotNull(TEXT("Attack trigger accepted by ability set"), F.GrantAttack());
+	TestFalse(TEXT("Default data sends no attack even with an ability"), F.Controller->TryActivateAttack());
+	FVector Point;
+	TestFalse(TEXT("Zero radius disables roam"), F.Controller->FindRoamPoint(Point));
+	TestFalse(TEXT("No tree starts no logic"), F.Controller->FindComponentByClass<UStateTreeAIComponent>()->IsRunning());
+	TestEqual(TEXT("Home recorded without tree"), F.Controller->GetHomeLocation(), F.Enemy->GetActorLocation());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectREnemyAIDetectionTest, "ProjectR.EnemyAI.DetectionHysteresis", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectREnemyAIDetectionTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyAITests;
+	FFixture F;
+	F.EnableDetection();
+	TestEqual(TEXT("Acquires exactly at detection radius"), F.Controller->GetTarget(), static_cast<AActor*>(F.Player));
+	F.MovePlayer(200.f, 1000.f);
+	TestTrue(TEXT("Retains exactly at lose radius using 2D distance"), F.Controller->HasTarget());
+	TestEqual(TEXT("Distance ignores height"), F.Controller->GetTargetDistance(), 200.f);
+	F.MovePlayer(201.f);
+	TestFalse(TEXT("Lost beyond lose radius"), F.Controller->HasTarget());
+	TestEqual(TEXT("Lost target clears distance"), F.Controller->GetTargetDistance(), 0.f);
+	F.MovePlayer(150.f);
+	TestFalse(TEXT("Does not reacquire in hysteresis band"), F.Controller->HasTarget());
+	F.MovePlayer(100.f);
+	TestTrue(TEXT("Reacquires at detection boundary"), F.Controller->HasTarget());
+	F.Data->LoseRadius = 50.f;
+	F.MovePlayer(100.f);
+	TestTrue(TEXT("Lose radius clamps to detection radius"), F.Controller->HasTarget());
+	F.MovePlayer(101.f);
+	TestFalse(TEXT("Clamped lose radius drops beyond boundary"), F.Controller->HasTarget());
+	return true;
+}
+
+IMPLEMENT_COMPLEX_AUTOMATION_TEST(FProjectREnemyAIInvalidTargetTest, "ProjectR.EnemyAI.InvalidTarget", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+void FProjectREnemyAIInvalidTargetTest::GetTests(TArray<FString>& Names, TArray<FString>& Commands) const
+{
+	const TArray<FString> Cases = {TEXT("SameTeam"), TEXT("NoTeam"), TEXT("Dead"), TEXT("NoPlayerPawn"), TEXT("NonLocal")};
+	Names.Append(Cases);
+	Commands.Append(Cases);
+}
+bool FProjectREnemyAIInvalidTargetTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyAITests;
+	FFixture F(Parameters != TEXT("NonLocal"));
+	F.EnableDetection();
+	TestEqual(TEXT("Only local player acquired"), F.Controller->HasTarget(), Parameters != TEXT("NonLocal"));
+	if (Parameters == TEXT("SameTeam")) { F.Player->SetTestTeamId(FGenericTeamId(1)); }
+	else if (Parameters == TEXT("NoTeam")) { F.Player->SetTestTeamId(FGenericTeamId::NoTeam); }
+	else if (Parameters == TEXT("Dead")) { F.Player->GetAbilitySystemComponent()->AddLooseGameplayTag(State_Dead); }
+	else if (Parameters == TEXT("NoPlayerPawn")) { F.PlayerController->UnPossess(); }
+	F.Controller->UpdateTarget();
+	TestFalse(TEXT("Invalid target dropped"), F.Controller->HasTarget());
+	TestFalse(TEXT("Invalid target cannot attack"), F.Controller->TryActivateAttack());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectREnemyAIAttackRangeTest, "ProjectR.EnemyAI.AttackRange", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectREnemyAIAttackRangeTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyAITests;
+	FFixture F;
+	F.EnableDetection();
+	TestTrue(TEXT("Exactly at attack range"), F.Controller->IsInAttackRange());
+	F.MovePlayer(101.f);
+	TestTrue(TEXT("Target retained"), F.Controller->HasTarget());
+	TestFalse(TEXT("Beyond attack range"), F.Controller->IsInAttackRange());
+	F.Data->AttackRange = 0.f;
+	F.MovePlayer(0.f);
+	TestFalse(TEXT("Zero attack range excludes coincident target"), F.Controller->IsInAttackRange());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectREnemyAIAttackEventTest, "ProjectR.EnemyAI.AttackEvent", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectREnemyAIAttackEventTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyAITests;
+	FFixture F;
+	UProjectRTestEnemyAttack* Attack = F.GrantAttack();
+	if (!TestNotNull(TEXT("Ability granted with AI event"), Attack)) { return false; }
+	TestFalse(TEXT("No target returns false"), F.Controller->TryActivateAttack());
+	TestEqual(TEXT("No activation without target"), Attack->ActivationCount, 0);
+	F.EnableDetection();
+	TestTrue(TEXT("AI attack activates arbitrary ability class"), F.Controller->TryActivateAttack());
+	TestEqual(TEXT("One activation"), Attack->ActivationCount, 1);
+	const FGameplayEventData& Payload = Attack->GetActivationEventData();
+	TestEqual(TEXT("Event tag"), Payload.EventTag, FGameplayTag(Event_AI_Attack));
+	TestEqual(TEXT("Payload target"), Payload.Target.Get(), static_cast<const AActor*>(F.Player));
+	TestEqual(TEXT("Payload instigator"), Payload.Instigator.Get(), static_cast<const AActor*>(F.Enemy));
+	Attack->FinishAttack();
+	Attack->bEndImmediately = true;
+	TestTrue(TEXT("Immediate-ending ability counts as activated"), F.Controller->TryActivateAttack());
+	TestFalse(TEXT("Immediate ability ended"), Attack->IsActive());
+	F.ASC->ClearAllAbilities();
+	TestFalse(TEXT("No matching ability returns false"), F.Controller->TryActivateAttack());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectREnemyAIDeathTest, "ProjectR.EnemyAI.DeathStopsOnce", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectREnemyAIDeathTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyAITests;
+	FFixture F;
+	F.EnableDetection();
+	TestEqual(TEXT("No stop at possession"), F.Controller->StopCount, 0);
+	F.ASC->AddLooseGameplayTag(State_Dead);
+	TestEqual(TEXT("Death stop path executes without tree asset"), F.Controller->StopCount, 1);
+	TestFalse(TEXT("Death clears target"), F.Controller->HasTarget());
+	F.ASC->AddLooseGameplayTag(State_Dead);
+	F.ASC->RemoveLooseGameplayTag(State_Dead, 2);
+	F.ASC->AddLooseGameplayTag(State_Dead);
+	TestEqual(TEXT("Death stop executes once"), F.Controller->StopCount, 1);
+	F.Controller->UpdateTarget();
+	TestFalse(TEXT("Dead pawn cannot reacquire"), F.Controller->HasTarget());
+	TestFalse(TEXT("Dead pawn cannot attack"), F.Controller->TryActivateAttack());
+	F.Controller->UnPossess();
+	const int32 StopsAfterUnpossess = F.Controller->StopCount;
+	F.ASC->RemoveLooseGameplayTag(State_Dead);
+	F.ASC->AddLooseGameplayTag(State_Dead);
+	TestEqual(TEXT("Unpossess unregisters death callback"), F.Controller->StopCount, StopsAfterUnpossess);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectREnemyAIRoamTest, "ProjectR.EnemyAI.RoamWithoutNavigation", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectREnemyAIRoamTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyAITests;
+	FFixture F;
+	FVector Point(1.f, 2.f, 3.f);
+	TestFalse(TEXT("Zero radius"), F.Controller->FindRoamPoint(Point));
+	F.Data->RoamRadius = 300.f;
+	TestNull(TEXT("Mapless world has no navigation system"), F.TestWorld.Get().GetNavigationSystem());
+	TestFalse(TEXT("Positive radius without navigation"), F.Controller->FindRoamPoint(Point));
+	TestEqual(TEXT("Failed query leaves caller output unchanged"), Point, FVector(1.f, 2.f, 3.f));
+	return true;
+}
+IMPLEMENT_COMPLEX_AUTOMATION_TEST(FProjectREnemyAIAttackWaitTest, "ProjectR.EnemyAI.AttackWait", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+void FProjectREnemyAIAttackWaitTest::GetTests(TArray<FString>& Names, TArray<FString>& Commands) const
+{
+	const TArray<FString> Cases = {TEXT("DelayedEnd"), TEXT("ImmediateEnd"), TEXT("Timeout"), TEXT("Exit"), TEXT("NoAbility"), TEXT("NoTarget")};
+	Names.Append(Cases);
+	Commands.Append(Cases);
+}
+bool FProjectREnemyAIAttackWaitTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyAITests;
+	FFixture F;
+	F.EnableDetection();
+	UProjectRTestEnemyAttack* Attack = Parameters == TEXT("NoAbility") ? nullptr : F.GrantAttack();
+	if (Parameters != TEXT("NoAbility") && !TestNotNull(TEXT("Arbitrary native attack ability"), Attack)) { return false; }
+	if (Parameters == TEXT("ImmediateEnd")) { Attack->bEndImmediately = true; }
+	if (Parameters == TEXT("NoTarget")) { F.MovePlayer(201.f); }
+	FProjectRStateTreeActivateAttackInstanceData Instance;
+	Instance.AIController = F.Controller;
+	const EStateTreeRunStatus Start = Instance.StartAttack();
+	if (Parameters == TEXT("NoAbility") || Parameters == TEXT("NoTarget"))
+	{
+		TestEqual(TEXT("Failed activation fails immediately"), Start, EStateTreeRunStatus::Failed);
+	}
+	else if (Parameters == TEXT("ImmediateEnd"))
+	{
+		TestEqual(TEXT("Synchronous end succeeds immediately"), Start, EStateTreeRunStatus::Succeeded);
+	}
+	else
+	{
+		TestEqual(TEXT("Active attack keeps task running"), Start, EStateTreeRunStatus::Running);
+		TestEqual(TEXT("Wait before completion"), Instance.UpdateAttack(0.1f), EStateTreeRunStatus::Running);
+		if (Parameters == TEXT("Timeout"))
+		{
+			TestEqual(TEXT("Default five-second safety timeout"), Instance.SafetyTimeout, 5.f);
+			TestEqual(TEXT("Timeout fails task"), Instance.UpdateAttack(5.f), EStateTreeRunStatus::Failed);
+		}
+		else if (Parameters == TEXT("Exit"))
+		{
+			// ExitState delegates to Cleanup; ending after exit must not touch task memory.
+			Instance.Cleanup();
+			Attack->FinishAttack();
+		}
+		else
+		{
+			Attack->FinishAttack();
+			TestEqual(TEXT("Ability end completes task"), Instance.UpdateAttack(0.1f), EStateTreeRunStatus::Succeeded);
+		}
+	}
+	TestFalse(TEXT("Activation delegate removed"), Instance.ActivatedHandle.IsValid());
+	TestFalse(TEXT("End delegate removed"), Instance.EndedHandle.IsValid());
+	TestFalse(TEXT("Wait state released"), Instance.WaitState.IsValid());
+	Instance.Cleanup();
+	return true;
+}
+#endif

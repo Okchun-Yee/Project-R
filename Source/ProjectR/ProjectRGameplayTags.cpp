@@ -2,6 +2,8 @@
 
 namespace ProjectRGameplayTags
 {
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_AI_Attack, "Event.AI.Attack", "Shared enemy attack trigger.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(AI_State_Combat, "AI.State.Combat", "Combat linked subtree override key.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_BasicAttack, "Ability.BasicAttack", "Basic attack ability.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Skill, "Ability.Skill", "Skill ability group.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Dodge, "Ability.Dodge", "Dodge ability.");

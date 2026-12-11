@@ -43,7 +43,7 @@ Run these in order. Do not skip a step because a previous task went well.
 9. **Review** with `p4 diff` against §4 of this file. Do not trust the Codex report.
 10. **Fix loop**: send findings to the same thread (`task --resume-last`, §3-1). Maximum **3** rounds, then stop and report. Repeat steps 5–9 after each round.
 11. **Verify** further to the tier the task requires (AGENTS.md §8). Tier 2 is yours: Codex has no editor access.
-12. **Close**: write the work log entry, update Notion, delete the task file.
+12. **Close**: write the work log entry, update Notion (the task's WL item and the feature's CD item, §8), delete the task file.
 
 Keep only one delegation open at a time.
 
@@ -128,5 +128,9 @@ Append to `Docs/Work/YYYY-MM-DD_WORK.md` (create it if missing). Public file: no
 
 ## 8. Notion
 
-- Locations are in `CLAUDE.local.md`. One database item per task; follow-ups go into the same item as a dated section.
-- Set `진행현황` to `작업완료` only after Tier 3 is confirmed by the developer.
+- Locations are in `CLAUDE.local.md`.
+- `업무 영역` roles (User Decision: 2026-12-11):
+  - **WL** (work log): one item per task; follow-ups go into the same item as a dated section.
+  - **CD**: one item per feature (for example dodge, hit react and death, basic attack). It records the feature's structure (classes, data flow, tags, assets) and key implementation points. When a task closes, update the CD item of each feature it touched, or create one if the feature has none.
+  - PM, AD, VC: unchanged.
+- Set a WL item's `진행현황` to `작업완료` only after Tier 3 is confirmed by the developer.
