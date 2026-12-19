@@ -95,16 +95,6 @@ void AProjectRCharacter::AddZoomInput(float AxisValue)
 	TargetZoomLength = FMath::Clamp(TargetZoomLength - AxisValue * ZoomStep, MinZoomLength, MaxZoomLength);
 }
 
-void AProjectRCharacter::HandleDamaged(float Damage)
-{
-	Super::HandleDamaged(Damage);
-	FGameplayEventData Payload;
-	Payload.EventTag = ProjectRGameplayTags::Event_Hit_React;
-	Payload.Target = this;
-	Payload.EventMagnitude = Damage;
-	GetAbilitySystemComponent()->HandleGameplayEvent(Payload.EventTag, &Payload);
-}
-
 float AProjectRCharacter::GetInitialMaxHealth() const
 {
 	// The base calls this only on the first possession, as with enemy setup.

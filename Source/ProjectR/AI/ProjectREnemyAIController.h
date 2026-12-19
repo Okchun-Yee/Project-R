@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "AIController.h"
 #include "GameplayTagContainer.h"
+#include "Templates/Function.h"
 #include "ProjectREnemyAIController.generated.h"
 
 class UAbilitySystemComponent;
@@ -11,12 +12,24 @@ class UStateTreeAIComponent;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogProjectRAI, Log, All);
 
+namespace ProjectREnemyRoam
+{
+inline constexpr int32 MaxSampleAttempts = 8;
+
+// Selects a point without navigation dependencies; failure leaves Out unchanged.
+PROJECTR_API bool SelectPoint(const FVector& CurrentLocation, float MinDistance,
+	TFunctionRef<bool(FVector&)> SampleCandidate, FVector& Out);
+}
+
 UCLASS()
 class PROJECTR_API AProjectREnemyAIController : public AAIController
 {
 	GENERATED_BODY()
 public:
 	AProjectREnemyAIController();
+#if WITH_DEV_AUTOMATION_TESTS
+	bool IsPausedForHitStun() const { return bPausedForHitStun; }
+#endif
 	void UpdateTarget();
 	bool FindRoamPoint(FVector& Out) const;
 	bool TryActivateAttack();
@@ -38,7 +51,8 @@ protected:
 
 private:
 	void OnDeadTagChanged(FGameplayTag Tag, int32 NewCount);
-	void UnregisterDeadTag();
+	void OnHitStunTagChanged(FGameplayTag Tag, int32 NewCount);
+	void UnregisterPawnTags();
 	bool IsUsableTarget(AActor* Candidate) const;
 
 	UPROPERTY(VisibleAnywhere, Category="AI")
@@ -51,6 +65,9 @@ private:
 	TWeakObjectPtr<UAbilitySystemComponent> RegisteredASC;
 
 	FDelegateHandle DeadTagHandle;
+	FDelegateHandle HitStunTagHandle;
+	FAIRequestID PausedMoveRequest = FAIRequestID::InvalidRequest;
+	bool bPausedForHitStun = false;
 	FVector HomeLocation = FVector::ZeroVector;
 	float TargetDistance = 0.f;
 	float DefaultMoveSpeed = 0.f;

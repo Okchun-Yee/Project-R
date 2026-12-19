@@ -14,6 +14,8 @@ class AProjectRTestEnemy : public AProjectREnemy
 public:
 #if WITH_DEV_AUTOMATION_TESTS
 	void SetTestEnemyData(UProjectREnemyData* Data);
+	int32 HitMontageCount = 0;
+	virtual float PlayAnimMontage(UAnimMontage* AnimMontage, float InPlayRate = 1.f, FName StartSectionName = NAME_None) override;
 #endif
 };
 

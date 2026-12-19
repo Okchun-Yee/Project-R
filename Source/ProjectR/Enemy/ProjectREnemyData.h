@@ -41,6 +41,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category="AI", meta=(ClampMin="0"))
 	float RoamRadius = 0.f;
 
+	// Minimum 2D roam distance from the current location in cm; zero accepts any point.
+	UPROPERTY(EditDefaultsOnly, Category="AI", meta=(ClampMin="0"))
+	float MinRoamDistance = 0.f;
+
 	// Seconds to wait between roam moves.
 	UPROPERTY(EditDefaultsOnly, Category="AI", meta=(ClampMin="0"))
 	float RoamWaitTime = 0.f;

@@ -24,7 +24,10 @@ void UProjectRAbility_HitReact::ActivateAbility(const FGameplayAbilitySpecHandle
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
 	if (UCharacterMovementComponent* Movement = Cast<UCharacterMovementComponent>(ActorInfo->MovementComponent.Get()))
 	{
-		Movement->StopMovementImmediately();
+		// Keep the path request: StopMovementImmediately aborts it (bStopMovementAbortPaths), which would
+		// end an enemy move that its AI controller paused for the stun. The player's move command already
+		// stops its own move when Block.Move is added.
+		Movement->StopMovementKeepPathing();
 	}
 	StartActionPhase(Montage, MontagePlayRate, HitReactDuration);
 }

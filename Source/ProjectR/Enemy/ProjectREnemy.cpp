@@ -31,7 +31,13 @@ float AProjectREnemy::GetInitialMaxHealth() const
 
 void AProjectREnemy::HandleDamaged(float Damage)
 {
-	if (!IsDead() && EnemyData && EnemyData->HitReactMontage)
+	if (IsDead()) { return; }
+	if (HasHitReactAbility())
+	{
+		Super::HandleDamaged(Damage);
+		return;
+	}
+	if (EnemyData && EnemyData->HitReactMontage)
 	{
 		PlayAnimMontage(EnemyData->HitReactMontage);
 	}

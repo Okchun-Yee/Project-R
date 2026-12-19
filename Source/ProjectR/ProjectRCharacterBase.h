@@ -39,6 +39,8 @@ protected:
 
 	virtual float GetInitialMaxHealth() const;
 	virtual void HandleDamaged(float Damage);
+	bool SendHitReactEvent(float Damage);
+	bool HasHitReactAbility() const;
 	virtual void HandleDeath();
 
 public:

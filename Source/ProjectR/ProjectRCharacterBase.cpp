@@ -1,4 +1,5 @@
 #include "ProjectRCharacterBase.h"
+#include "Abilities/GameplayAbility.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
 #include "AbilitySystem/ProjectRAbilitySet.h"
 #include "AbilitySystem/ProjectRAttributeSet.h"
@@ -64,6 +65,29 @@ bool AProjectRCharacterBase::IsDead() const
 
 void AProjectRCharacterBase::HandleDamaged(float Damage)
 {
+	SendHitReactEvent(Damage);
+}
+
+bool AProjectRCharacterBase::SendHitReactEvent(float Damage)
+{
+	if (IsDead()) { return false; }
+	FGameplayEventData Payload;
+	Payload.EventTag = ProjectRGameplayTags::Event_Hit_React;
+	Payload.Target = this;
+	Payload.EventMagnitude = Damage;
+	return AbilitySystemComponent->HandleGameplayEvent(Payload.EventTag, &Payload) > 0;
+}
+
+bool AProjectRCharacterBase::HasHitReactAbility() const
+{
+	for (const FGameplayAbilitySpec& Spec : AbilitySystemComponent->GetActivatableAbilities())
+	{
+		if (Spec.Ability && Spec.Ability->GetAssetTags().HasTag(ProjectRGameplayTags::Ability_HitReact))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void AProjectRCharacterBase::HandleDeath()

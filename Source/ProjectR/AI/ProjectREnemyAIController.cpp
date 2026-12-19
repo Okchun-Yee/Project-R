@@ -10,6 +10,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GenericTeamAgentInterface.h"
 #include "NavigationSystem.h"
+#include "Navigation/PathFollowingComponent.h"
 #include "ProjectRGameplayTags.h"
 #include "StateTree.h"
 #include "StateTreeReference.h"
@@ -41,6 +42,10 @@ void AProjectREnemyAIController::OnPossess(APawn* InPawn)
 	const UCharacterMovementComponent* Movement = EnemyCharacter ? EnemyCharacter->GetCharacterMovement() : nullptr;
 	DefaultMoveSpeed = Movement ? Movement->MaxWalkSpeed : 0.f;
 	bStoppedForDeath = false;
+	bPausedForHitStun = false;
+	PausedMoveRequest = FAIRequestID::InvalidRequest;
+	// StopLogic keeps StateTree's paused bit. Clear it only for a new possession.
+	if (StateTreeComponent->IsPaused()) { StateTreeComponent->ResumeLogic(TEXT("New possession")); }
 	HomeLocation = InPawn->GetActorLocation();
 	StateTreeComponent->RemoveLinkedStateTreeOverrides(AI_State_Combat);
 	RegisteredASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(InPawn);
@@ -48,11 +53,14 @@ void AProjectREnemyAIController::OnPossess(APawn* InPawn)
 	{
 		DeadTagHandle = ASC->RegisterGameplayTagEvent(State_Dead, EGameplayTagEventType::NewOrRemoved)
 			.AddUObject(this, &ThisClass::OnDeadTagChanged);
+		HitStunTagHandle = ASC->RegisterGameplayTagEvent(Status_HitStun, EGameplayTagEventType::NewOrRemoved)
+			.AddUObject(this, &ThisClass::OnHitStunTagChanged);
 		OnDeadTagChanged(State_Dead, ASC->GetTagCount(State_Dead));
 	}
 	const UProjectREnemyData* Data = GetEnemyData();
 	if (!Data || !Data->StateTree)
 	{
+		if (RegisteredASC.IsValid()) { OnHitStunTagChanged(Status_HitStun, RegisteredASC->GetTagCount(Status_HitStun)); }
 		UE_LOG(LogProjectRAI, Warning, TEXT("No enemy StateTree on %s; AI logic disabled"), *GetNameSafe(InPawn));
 		return;
 	}
@@ -69,6 +77,7 @@ void AProjectREnemyAIController::OnPossess(APawn* InPawn)
 		StateTreeComponent->StartLogic();
 		UE_LOG(LogProjectRAI, Log, TEXT("Enemy logic start: %s"), *GetNameSafe(InPawn));
 	}
+	if (RegisteredASC.IsValid()) { OnHitStunTagChanged(Status_HitStun, RegisteredASC->GetTagCount(Status_HitStun)); }
 }
 
 void AProjectREnemyAIController::ApplyMoveSpeed(float RequestedSpeed)
@@ -86,26 +95,28 @@ void AProjectREnemyAIController::ApplyMoveSpeed(float RequestedSpeed)
 		*GetNameSafe(GetPawn()), PreviousSpeed, Movement->MaxWalkSpeed, RequestedSpeed);
 }
 
-void AProjectREnemyAIController::UnregisterDeadTag()
+void AProjectREnemyAIController::UnregisterPawnTags()
 {
 	if (UAbilitySystemComponent* ASC = RegisteredASC.Get())
 	{
 		ASC->RegisterGameplayTagEvent(State_Dead, EGameplayTagEventType::NewOrRemoved).Remove(DeadTagHandle);
+		ASC->RegisterGameplayTagEvent(Status_HitStun, EGameplayTagEventType::NewOrRemoved).Remove(HitStunTagHandle);
 	}
 	DeadTagHandle.Reset();
+	HitStunTagHandle.Reset();
 	RegisteredASC.Reset();
 }
 
 void AProjectREnemyAIController::OnUnPossess()
 {
+	UnregisterPawnTags();
 	StopEnemyLogic(TEXT("Unpossessed"));
-	UnregisterDeadTag();
 	Super::OnUnPossess();
 }
 
 void AProjectREnemyAIController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	UnregisterDeadTag();
+	UnregisterPawnTags();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -118,8 +129,47 @@ void AProjectREnemyAIController::OnDeadTagChanged(FGameplayTag Tag, int32 NewCou
 	}
 }
 
+void AProjectREnemyAIController::OnHitStunTagChanged(FGameplayTag Tag, int32 NewCount)
+{
+	if (bStoppedForDeath || !GetPawn() || !RegisteredASC.IsValid()) { return; }
+	const bool bShouldPause = NewCount > 0;
+	if (bShouldPause == bPausedForHitStun) { return; }
+	bPausedForHitStun = bShouldPause;
+	UPathFollowingComponent* PathFollowing = GetPathFollowingComponent();
+	if (bShouldPause)
+	{
+		StateTreeComponent->PauseLogic(TEXT("Hit stun"));
+		if (PathFollowing && (PathFollowing->GetStatus() == EPathFollowingStatus::Moving
+			|| PathFollowing->GetStatus() == EPathFollowingStatus::Waiting))
+		{
+			PausedMoveRequest = PathFollowing->GetCurrentRequestId();
+			PathFollowing->PauseMove(PausedMoveRequest);
+		}
+		UE_LOG(LogProjectRAI, Log, TEXT("Enemy hit stun pause: %s"), *GetNameSafe(GetPawn()));
+	}
+	else
+	{
+		// Resume only the request we paused, never a replacement move.
+		const FAIRequestID RequestToResume = PausedMoveRequest;
+		PausedMoveRequest = FAIRequestID::InvalidRequest;
+		if (PathFollowing && RequestToResume.IsValid()
+			&& PathFollowing->GetCurrentRequestId() == RequestToResume
+			&& PathFollowing->GetStatus() == EPathFollowingStatus::Paused)
+		{
+			PathFollowing->ResumeMove(RequestToResume);
+		}
+		// A failed resume can finish the path and invoke gameplay callbacks.
+		if (bStoppedForDeath || !GetPawn() || !RegisteredASC.IsValid() || bPausedForHitStun) { return; }
+		StateTreeComponent->ResumeLogic(TEXT("Hit stun ended"));
+		UE_LOG(LogProjectRAI, Log, TEXT("Enemy hit stun resume: %s"), *GetNameSafe(GetPawn()));
+	}
+}
+
 void AProjectREnemyAIController::StopEnemyLogic(const FString& Reason)
 {
+	// Clear ownership before stopping; callbacks during stop must not resume us.
+	bPausedForHitStun = false;
+	PausedMoveRequest = FAIRequestID::InvalidRequest;
 	StateTreeComponent->StopLogic(Reason);
 	StopMovement();
 	Target.Reset();
@@ -174,14 +224,55 @@ void AProjectREnemyAIController::UpdateTarget()
 	}
 }
 
+bool ProjectREnemyRoam::SelectPoint(const FVector& CurrentLocation, float MinDistance,
+	TFunctionRef<bool(FVector&)> SampleCandidate, FVector& Out)
+{
+	const int32 AttemptLimit = MinDistance <= 0.f ? 1 : MaxSampleAttempts;
+	bool bFoundCandidate = false;
+	FVector FarthestCandidate = FVector::ZeroVector;
+	double FarthestDistance = 0.0;
+	for (int32 Attempt = 0; Attempt < AttemptLimit; ++Attempt)
+	{
+		FVector Candidate;
+		if (!SampleCandidate(Candidate)) { continue; }
+		const double Distance = FVector::Dist2D(CurrentLocation, Candidate);
+		if (MinDistance <= 0.f || Distance >= MinDistance)
+		{
+			Out = Candidate;
+			return true;
+		}
+		if (!bFoundCandidate || Distance > FarthestDistance)
+		{
+			FarthestCandidate = Candidate;
+			FarthestDistance = Distance;
+		}
+		bFoundCandidate = true;
+	}
+	if (bFoundCandidate) { Out = FarthestCandidate; }
+	return bFoundCandidate;
+}
+
 bool AProjectREnemyAIController::FindRoamPoint(FVector& Out) const
 {
 	const UProjectREnemyData* Data = GetEnemyData();
 	if (!Data || Data->RoamRadius <= 0.f || bStoppedForDeath) { return false; }
 	UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
-	FNavLocation Location;
-	if (!Navigation || !Navigation->GetRandomReachablePointInRadius(HomeLocation, Data->RoamRadius, Location)) { return false; }
-	Out = Location.Location;
+	if (!Navigation) { return false; }
+	const FVector CurrentLocation = GetPawn()->GetActorLocation();
+	const bool bFoundPoint = ProjectREnemyRoam::SelectPoint(CurrentLocation, Data->MinRoamDistance,
+		[Navigation, Data, this](FVector& Candidate)
+		{
+			FNavLocation Location;
+			if (!Navigation->GetRandomReachablePointInRadius(HomeLocation, Data->RoamRadius, Location)) { return false; }
+			Candidate = Location.Location;
+			return true;
+		}, Out);
+	if (!bFoundPoint) { return false; }
+	if (Data->MinRoamDistance > 0.f && FVector::Dist2D(CurrentLocation, Out) < Data->MinRoamDistance)
+	{
+		UE_LOG(LogProjectRAI, Verbose, TEXT("Enemy roam fallback: %s using farthest candidate below minimum %.1f"),
+			*GetNameSafe(GetPawn()), Data->MinRoamDistance);
+	}
 	return true;
 }
 

@@ -1,6 +1,7 @@
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include "AI/ProjectREnemyAIController.h"
 #include "AI/StateTree/ProjectRStateTreeTask_ActivateAttack.h"
 #include "AbilitySystem/ProjectRAbilitySet.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
@@ -91,6 +92,7 @@ bool FProjectREnemyAIDefaultsTest::RunTest(const FString& Parameters)
 	FFixture F;
 	TestNull(TEXT("Default common tree"), F.Data->StateTree.Get());
 	TestNull(TEXT("Default combat tree"), F.Data->CombatStateTree.Get());
+	TestEqual(TEXT("Default minimum roam distance accepts any point"), F.Data->MinRoamDistance, 0.f);
 	TestFalse(TEXT("Default data detects no target"), F.Controller->HasTarget());
 	TestFalse(TEXT("Default data is never in attack range"), F.Controller->IsInAttackRange());
 	TestNotNull(TEXT("Attack trigger accepted by ability set"), F.GrantAttack());
@@ -229,6 +231,83 @@ bool FProjectREnemyAIRoamTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Failed query leaves caller output unchanged"), Point, FVector(1.f, 2.f, 3.f));
 	return true;
 }
+IMPLEMENT_COMPLEX_AUTOMATION_TEST(FProjectREnemyAIRoamDistanceTest, "ProjectR.EnemyAI.RoamDistance", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+void FProjectREnemyAIRoamDistanceTest::GetTests(TArray<FString>& Names, TArray<FString>& Commands) const
+{
+	const TArray<FString> Cases = {TEXT("ZeroMinimum"), TEXT("FirstQualifying"), TEXT("FarthestFallback"), TEXT("NoCandidates"), TEXT("AttemptLimit")};
+	Names.Append(Cases);
+	Commands.Append(Cases);
+}
+bool FProjectREnemyAIRoamDistanceTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyRoam;
+	const FVector CurrentLocation(100.f, 200.f, 300.f);
+	const FVector OriginalOutput(1.f, 2.f, 3.f);
+	FVector Out = OriginalOutput;
+	TArray<TOptional<FVector>> Candidates;
+	float MinDistance = 100.f;
+	FVector ExpectedPoint = OriginalOutput;
+	int32 ExpectedCalls = MaxSampleAttempts;
+	bool bExpectedSuccess = true;
+	if (Parameters == TEXT("ZeroMinimum"))
+	{
+		MinDistance = 0.f;
+		ExpectedPoint = CurrentLocation;
+		Candidates = {ExpectedPoint, CurrentLocation + FVector(200.f, 0.f, 0.f)};
+		ExpectedCalls = 1;
+	}
+	else if (Parameters == TEXT("FirstQualifying"))
+	{
+		// Height cannot qualify a nearby point; the exact 2D boundary qualifies.
+		ExpectedPoint = CurrentLocation + FVector(60.f, 80.f, -1000.f);
+		Candidates = {CurrentLocation + FVector(1.f, 0.f, 1000.f), TOptional<FVector>(),
+			ExpectedPoint, CurrentLocation + FVector(200.f, 0.f, 0.f)};
+		ExpectedCalls = 3;
+	}
+	else if (Parameters == TEXT("FarthestFallback"))
+	{
+		ExpectedPoint = CurrentLocation + FVector(0.f, 90.f, 0.f);
+		Candidates = {CurrentLocation + FVector(10.f, 0.f, 1000.f), ExpectedPoint,
+			TOptional<FVector>(), CurrentLocation + FVector(50.f, 0.f, 0.f)};
+	}
+	else if (Parameters == TEXT("NoCandidates"))
+	{
+		bExpectedSuccess = false;
+	}
+	else if (Parameters == TEXT("AttemptLimit"))
+	{
+		TestEqual(TEXT("Named sampling limit is eight"), MaxSampleAttempts, 8);
+		ExpectedPoint = CurrentLocation;
+		for (int32 Attempt = 0; Attempt < MaxSampleAttempts; ++Attempt) { Candidates.Add(CurrentLocation); }
+		Candidates.Add(CurrentLocation + FVector(200.f, 0.f, 0.f));
+	}
+	else { return false; }
+	int32 Calls = 0;
+	const bool bSuccess = SelectPoint(CurrentLocation, MinDistance,
+		[&Candidates, &Calls](FVector& Candidate)
+		{
+			const int32 Index = Calls++;
+			// Failed samples may write their output, but must never affect selection.
+			Candidate = FVector(9999.f, 9999.f, 9999.f);
+			if (!Candidates.IsValidIndex(Index) || !Candidates[Index].IsSet()) { return false; }
+			Candidate = Candidates[Index].GetValue();
+			return true;
+		}, Out);
+	TestEqual(TEXT("Selection success"), bSuccess, bExpectedSuccess);
+	TestEqual(TEXT("Selected point or unchanged output"), Out, ExpectedPoint);
+	TestEqual(TEXT("Sampler call count"), Calls, ExpectedCalls);
+	if (Parameters == TEXT("ZeroMinimum"))
+	{
+		Calls = 0;
+		Out = OriginalOutput;
+		TestFalse(TEXT("Zero minimum does not retry a failed query"), SelectPoint(CurrentLocation, 0.f,
+			[&Calls](FVector& Candidate) { ++Calls; Candidate = FVector::ZeroVector; return false; }, Out));
+		TestEqual(TEXT("Failed single query count"), Calls, 1);
+		TestEqual(TEXT("Failed single query preserves output"), Out, OriginalOutput);
+	}
+	return true;
+}
+
 IMPLEMENT_COMPLEX_AUTOMATION_TEST(FProjectREnemyAIAttackWaitTest, "ProjectR.EnemyAI.AttackWait", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 void FProjectREnemyAIAttackWaitTest::GetTests(TArray<FString>& Names, TArray<FString>& Commands) const
 {

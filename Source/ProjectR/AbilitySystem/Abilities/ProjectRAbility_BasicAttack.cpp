@@ -229,8 +229,12 @@ void UProjectRAbility_BasicAttack::OnHitWindowBegin()
 			}
 			DamageSpec.Data->SetSetByCallerMagnitude(SetByCaller_Damage, Damage);
 		}
-		GetAbilitySystemComponentFromActorInfo()->ApplyGameplayEffectSpecToTarget(*DamageSpec.Data.Get(), TargetASC);
-		UE_LOG(LogProjectRAbility, Log, TEXT("%s hit %s: damage %g"), *Avatar->GetName(), *Target->GetName(), Damage);
+		// An instant effect blocked by the GE's target tag requirements returns a handle that was not applied.
+		const FActiveGameplayEffectHandle Applied = GetAbilitySystemComponentFromActorInfo()->ApplyGameplayEffectSpecToTarget(*DamageSpec.Data.Get(), TargetASC);
+		const FString Result = Applied.WasSuccessfullyApplied() ? FString(TEXT("applied"))
+			: FString::Printf(TEXT("ignored (%s)"), TargetASC->HasMatchingGameplayTag(State_Dodge) ? TEXT("Dodge")
+				: TargetASC->HasMatchingGameplayTag(Status_Invincible) ? TEXT("Invincible") : TEXT("other"));
+		UE_LOG(LogProjectRAbility, Log, TEXT("%s hit %s: damage %g %s"), *Avatar->GetName(), *Target->GetName(), Damage, *Result);
 	}
 }
 

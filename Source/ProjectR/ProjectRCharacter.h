@@ -57,7 +57,6 @@ protected:
 	TObjectPtr<UAnimMontage> DeathMontage;
 
 	virtual float GetInitialMaxHealth() const override;
-	virtual void HandleDamaged(float Damage) override;
 	virtual void HandleDeath() override;
 
 public:

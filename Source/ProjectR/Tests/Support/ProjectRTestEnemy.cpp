@@ -7,6 +7,12 @@ void AProjectRTestEnemy::SetTestEnemyData(UProjectREnemyData* Data)
 	EnemyData = Data;
 }
 
+float AProjectRTestEnemy::PlayAnimMontage(UAnimMontage* AnimMontage, float InPlayRate, FName StartSectionName)
+{
+	if (EnemyData && AnimMontage == EnemyData->HitReactMontage) { ++HitMontageCount; }
+	return Super::PlayAnimMontage(AnimMontage, InPlayRate, StartSectionName);
+}
+
 void AProjectRTestEnemyAIController::StopEnemyLogic(const FString& Reason)
 {
 	++StopCount;

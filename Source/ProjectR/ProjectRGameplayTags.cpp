@@ -7,8 +7,8 @@ namespace ProjectRGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_BasicAttack, "Ability.BasicAttack", "Basic attack ability.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Skill, "Ability.Skill", "Skill ability group.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_Dodge, "Ability.Dodge", "Dodge ability.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_HitReact, "Ability.HitReact", "Player hit reaction ability.");
-	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Hit_React, "Event.Hit.React", "Non-lethal player damage reaction event.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Ability_HitReact, "Ability.HitReact", "Hit reaction ability (player and enemies).");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Hit_React, "Event.Hit.React", "Non-lethal damage reaction event.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_SuperArmor, "Status.SuperArmor", "Damage applies without hit stun.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_Invincible, "Status.Invincible", "Rejects incoming damage.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Dodge, "Cooldown.Dodge", "Blocks dodge during its cooldown.");
