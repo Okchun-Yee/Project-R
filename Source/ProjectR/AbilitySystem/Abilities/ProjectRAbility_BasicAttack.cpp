@@ -12,6 +12,7 @@
 #include "GameFramework/Pawn.h"
 #include "TimerManager.h"
 #include "ProjectRGameplayTags.h"
+#include "ProjectRCharacterBase.h"
 
 using namespace ProjectRGameplayTags;
 
@@ -201,6 +202,7 @@ void UProjectRAbility_BasicAttack::OnHitWindowBegin()
 
 	// A multi sweep reports components, so two colliders on one actor can yield two hits.
 	TSet<AActor*> HitActors;
+	TArray<TWeakObjectPtr<AProjectRCharacterBase>> DamagedTargets;
 	FGameplayEffectSpecHandle DamageSpec;
 	for (const FHitResult& Hit : Hits)
 	{
@@ -225,17 +227,30 @@ void UProjectRAbility_BasicAttack::OnHitWindowBegin()
 			DamageSpec = MakeOutgoingGameplayEffectSpec(UProjectRGameplayEffect_Damage::StaticClass(), GetAbilityLevel());
 			if (!DamageSpec.IsValid())
 			{
-				return;
+				break;
 			}
 			DamageSpec.Data->SetSetByCallerMagnitude(SetByCaller_Damage, Damage);
 		}
 		// An instant effect blocked by the GE's target tag requirements returns a handle that was not applied.
 		const FActiveGameplayEffectHandle Applied = GetAbilitySystemComponentFromActorInfo()->ApplyGameplayEffectSpecToTarget(*DamageSpec.Data.Get(), TargetASC);
+		if (Applied.WasSuccessfullyApplied())
+		{
+			if (AProjectRCharacterBase* DamagedTarget = Cast<AProjectRCharacterBase>(Target))
+			{
+				DamagedTargets.Add(DamagedTarget);
+			}
+		}
 		const FString Result = Applied.WasSuccessfullyApplied() ? FString(TEXT("applied"))
 			: FString::Printf(TEXT("ignored (%s)"), TargetASC->HasMatchingGameplayTag(State_Dodge) ? TEXT("Dodge")
 				: TargetASC->HasMatchingGameplayTag(Status_Invincible) ? TEXT("Invincible") : TEXT("other"));
 		UE_LOG(LogProjectRAbility, Log, TEXT("%s hit %s: damage %g %s"), *Avatar->GetName(), *Target->GetName(), Damage, *Result);
 	}
+	TArray<AProjectRCharacterBase*> ValidTargets;
+	for (const TWeakObjectPtr<AProjectRCharacterBase>& Target : DamagedTargets)
+	{
+		if (Target.IsValid()) { ValidTargets.Add(Target.Get()); }
+	}
+	PlayHitFeedback(ValidTargets);
 }
 
 void UProjectRAbility_BasicAttack::ResetRuntimeState()

@@ -10,10 +10,23 @@
 #include "Engine/World.h"
 #include "ProjectRGameplayTags.h"
 #include "UI/ProjectRHUD.h"
+#include "Combat/ProjectRHitFeedback.h"
+#include "Combat/ProjectRHitFeedbackComponent.h"
+
+void AProjectRCharacterBase::ReceiveHitFeedback(const FProjectRHitFeedbackRow& Feedback, const AActor* Attacker)
+{
+	HitFeedbackComponent->PlayFlash(Feedback.FlashColor, Feedback.FlashTime);
+	if (!AbilitySystemComponent->HasMatchingGameplayTag(ProjectRGameplayTags::Status_SuperArmor))
+	{
+		HitFeedbackComponent->StartHitStop(Feedback.HitStopTime);
+	}
+	UE_LOG(LogProjectRFeedback, Verbose, TEXT("%s received hit feedback from %s: flash %g, hit stop %g"), *GetName(), *GetNameSafe(Attacker), Feedback.FlashTime, Feedback.HitStopTime);
+}
 
 AProjectRCharacterBase::AProjectRCharacterBase()
 {
 	AbilitySystemComponent = CreateDefaultSubobject<UProjectRAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
+	HitFeedbackComponent = CreateDefaultSubobject<UProjectRHitFeedbackComponent>(TEXT("HitFeedbackComponent"));
 	AttributeSet = CreateDefaultSubobject<UProjectRAttributeSet>(TEXT("AttributeSet"));
 }
 

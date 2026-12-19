@@ -6,6 +6,69 @@
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "Animation/AnimMontage.h"
 #include "ProjectRGameplayTags.h"
+#include "Combat/ProjectRHitFeedback.h"
+#include "Combat/ProjectRHitFeedbackComponent.h"
+#include "GameFramework/Controller.h"
+#include "GameFramework/Pawn.h"
+#include "ProjectRCharacterBase.h"
+
+const FProjectRHitFeedbackRow* UProjectRGameplayAbility::FindHitFeedback(FName& OutRowName)
+{
+	OutRowName = NAME_None;
+	const UDataTable* Table = HitFeedback.DataTable;
+	if (!Table || !Table->GetRowStruct() || !Table->GetRowStruct()->IsChildOf(FProjectRHitFeedbackRow::StaticStruct()))
+	{
+		if (!bHitFeedbackWarningLogged)
+		{
+			UE_LOG(LogProjectRFeedback, Warning, TEXT("Hit feedback on %s: missing table or incompatible row struct"), *GetName());
+			bHitFeedbackWarningLogged = true;
+		}
+		return nullptr;
+	}
+	OutRowName = HitFeedback.RowName;
+	const FProjectRHitFeedbackRow* Row = OutRowName.IsNone() ? nullptr : Table->FindRow<FProjectRHitFeedbackRow>(OutRowName, TEXT("HitFeedback"), false);
+	if (!Row)
+	{
+		const APawn* AvatarPawn = Cast<APawn>(GetAvatarActorFromActorInfo());
+		const AController* AvatarController = AvatarPawn ? AvatarPawn->GetController() : nullptr;
+		OutRowName = AvatarController && AvatarController->IsPlayerController() ? ProjectRHitFeedback::Light : ProjectRHitFeedback::EnemyLight;
+		if (!bHitFeedbackWarningLogged)
+		{
+			UE_LOG(LogProjectRFeedback, Warning, TEXT("Hit feedback on %s: row '%s' missing; using '%s'"), *GetName(), *HitFeedback.RowName.ToString(), *OutRowName.ToString());
+			bHitFeedbackWarningLogged = true;
+		}
+		Row = Table->FindRow<FProjectRHitFeedbackRow>(OutRowName, TEXT("HitFeedback"), false);
+	}
+	return Row;
+}
+
+void UProjectRGameplayAbility::PlayHitFeedback(TConstArrayView<AProjectRCharacterBase*> DamagedTargets)
+{
+	if (DamagedTargets.IsEmpty()) { return; }
+	FName Grade;
+	const FProjectRHitFeedbackRow* Row = FindHitFeedback(Grade);
+	if (!Row) { return; }
+	const AActor* Avatar = GetAvatarActorFromActorInfo();
+	int32 TargetCount = 0;
+	for (AProjectRCharacterBase* Target : DamagedTargets)
+	{
+		if (IsValid(Target))
+		{
+			Target->ReceiveHitFeedback(*Row, Avatar);
+			++TargetCount;
+		}
+	}
+	if (IsActive() && Row->HitStopTime > 0.f)
+	{
+		if (const AProjectRCharacterBase* AvatarCharacter = Cast<AProjectRCharacterBase>(Avatar))
+		{
+			AvatarCharacter->GetHitFeedbackComponent()->StartHitStop(Row->HitStopTime);
+			bStartedAttackerHitStop = true;
+		}
+	}
+	// Per-attack hit sound will be added here.
+	UE_LOG(LogProjectRFeedback, Log, TEXT("%s hit feedback: grade %s, targets %d"), *GetNameSafe(Avatar), *Grade.ToString(), TargetCount);
+}
 
 UProjectRGameplayAbility::UProjectRGameplayAbility()
 {
@@ -97,6 +160,14 @@ void UProjectRGameplayAbility::EndAbility(const FGameplayAbilitySpecHandle Handl
 		{
 			UE_LOG(LogProjectRAbility, Warning, TEXT("Ability failed %s: %s"), *GetClass()->GetName(), *EndDetail);
 		}
+		if (bStartedAttackerHitStop)
+		{
+			if (const AProjectRCharacterBase* AvatarCharacter = Cast<AProjectRCharacterBase>(GetAvatarActorFromActorInfo()))
+			{
+				AvatarCharacter->GetHitFeedbackComponent()->StopHitStop();
+			}
+			bStartedAttackerHitStop = false;
+		}
 		// Loose tags are not engine-owned. Remove them before Super broadcasts OnAbilityEnded.
 		const FGameplayTagContainer TagsToRemove = DirectTags;
 		for (const FGameplayTag Tag : TagsToRemove)
@@ -109,6 +180,7 @@ void UProjectRGameplayAbility::EndAbility(const FGameplayAbilitySpecHandle Handl
 
 void UProjectRGameplayAbility::ResetRuntimeState()
 {
+	bStartedAttackerHitStop = false;
 	bActionPhaseRunning = false;
 	ActionPhaseMontage = nullptr;
 	ActivationEventData = FGameplayEventData();

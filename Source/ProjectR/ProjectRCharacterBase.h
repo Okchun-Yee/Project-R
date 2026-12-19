@@ -9,6 +9,8 @@
 class UProjectRAbilitySystemComponent;
 class UProjectRAbilitySet;
 class UProjectRAttributeSet;
+class UProjectRHitFeedbackComponent;
+struct FProjectRHitFeedbackRow;
 
 UCLASS(Abstract)
 class PROJECTR_API AProjectRCharacterBase : public ACharacter, public IAbilitySystemInterface, public IGenericTeamAgentInterface
@@ -25,6 +27,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category="Abilities")
 	TObjectPtr<UProjectRAttributeSet> AttributeSet;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Feedback", meta=(AllowPrivateAccess="true"))
+	TObjectPtr<UProjectRHitFeedbackComponent> HitFeedbackComponent;
 
 	bool bStartupAbilitiesGranted = false;
 	bool bAttributesInitialized = false;
@@ -52,4 +57,6 @@ public:
 	virtual void PossessedBy(AController* NewController) override;
 	virtual FGenericTeamId GetGenericTeamId() const override { return TeamId; }
 	bool IsDead() const;
+	UProjectRHitFeedbackComponent* GetHitFeedbackComponent() const { return HitFeedbackComponent.Get(); }
+	virtual void ReceiveHitFeedback(const FProjectRHitFeedbackRow& Feedback, const AActor* Attacker);
 };

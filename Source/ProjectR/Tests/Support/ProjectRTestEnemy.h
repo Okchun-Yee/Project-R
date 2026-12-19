@@ -4,6 +4,7 @@
 #include "AI/ProjectREnemyAIController.h"
 #include "AbilitySystem/ProjectRGameplayAbility.h"
 #include "Enemy/ProjectREnemy.h"
+#include "Combat/ProjectRHitFeedback.h"
 #include "ProjectRTestEnemy.generated.h"
 
 // Native fixtures avoid enemy Blueprints and StateTree assets in automation.
@@ -15,6 +16,10 @@ public:
 #if WITH_DEV_AUTOMATION_TESTS
 	void SetTestEnemyData(UProjectREnemyData* Data);
 	int32 HitMontageCount = 0;
+	int32 HitFeedbackCount = 0;
+	FProjectRHitFeedbackRow LastHitFeedback;
+	TWeakObjectPtr<const AActor> LastHitFeedbackAttacker;
+	virtual void ReceiveHitFeedback(const FProjectRHitFeedbackRow& Feedback, const AActor* Attacker) override;
 	virtual float PlayAnimMontage(UAnimMontage* AnimMontage, float InPlayRate = 1.f, FName StartSectionName = NAME_None) override;
 #endif
 };

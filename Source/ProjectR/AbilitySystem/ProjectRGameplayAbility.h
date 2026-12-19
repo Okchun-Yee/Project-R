@@ -2,9 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbility.h"
+#include "Engine/DataTable.h"
 #include "ProjectRGameplayAbility.generated.h"
 
 class UAnimMontage;
+class AProjectRCharacterBase;
+struct FProjectRHitFeedbackRow;
 
 enum class EProjectRAbilityEndReason : uint8 { Finished, Canceled, Failed };
 
@@ -22,6 +25,12 @@ public:
 	virtual void ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo) const override;
 
 protected:
+	UPROPERTY(EditDefaultsOnly, Category="Feedback", meta=(RowType="/Script/ProjectR.ProjectRHitFeedbackRow"))
+	FDataTableRowHandle HitFeedback;
+
+	const FProjectRHitFeedbackRow* FindHitFeedback(FName& OutRowName);
+	void PlayHitFeedback(TConstArrayView<AProjectRCharacterBase*> DamagedTargets);
+
 	UPROPERTY(EditDefaultsOnly, Category="Cooldown", meta=(ClampMin="0"))
 	float CooldownDuration = 0.f;
 	UPROPERTY(EditDefaultsOnly, Category="Cooldown")
@@ -51,6 +60,10 @@ protected:
 	void EndAbilityWithReason(EProjectRAbilityEndReason Reason, const TCHAR* Detail);
 
 private:
+	// Configuration warnings persist across activations of this instance.
+	bool bHitFeedbackWarningLogged = false;
+	bool bStartedAttackerHitStop = false;
+
 	// Rebuilt from Blueprint defaults on each query; never mutate the shared effect CDO.
 	mutable FGameplayTagContainer CooldownTags;
 

@@ -86,7 +86,7 @@ void AProjectRCharacter::Tick(float DeltaSeconds)
 
 	if (!FMath::IsNearlyEqual(CameraBoom->TargetArmLength, TargetZoomLength))
 	{
-		CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, TargetZoomLength, DeltaSeconds, ZoomInterpSpeed);
+		CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, TargetZoomLength, GetWorld()->GetDeltaSeconds(), ZoomInterpSpeed);
 	}
 }
 
