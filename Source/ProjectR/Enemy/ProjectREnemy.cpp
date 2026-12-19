@@ -5,12 +5,36 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/WidgetComponent.h"
+#include "ProjectR.h"
+#include "UI/ProjectRHealthBarWidget.h"
 
 AProjectREnemy::AProjectREnemy()
 {
 	TeamId = FGenericTeamId(1);
 	AIControllerClass = AProjectREnemyAIController::StaticClass();
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+	HealthBarComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("HealthBarComponent"));
+	HealthBarComponent->SetupAttachment(GetRootComponent());
+	HealthBarComponent->SetWidgetSpace(EWidgetSpace::Screen);
+	HealthBarComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HealthBarComponent->SetGenerateOverlapEvents(false);
+	HealthBarComponent->SetVisibility(false);
+	HealthBarComponent->SetRelativeLocation(FVector(0.f, 0.f, 120.f));
+	HealthBarComponent->SetDrawSize(FVector2D(120.f, 12.f));
+}
+
+void AProjectREnemy::BeginPlay()
+{
+	Super::BeginPlay();
+	if (UProjectRHealthBarWidget* BarWidget = Cast<UProjectRHealthBarWidget>(HealthBarComponent->GetUserWidgetObject()))
+	{
+		BarWidget->SetAbilitySystem(GetAbilitySystemComponent());
+	}
+	else
+	{
+		UE_LOG(LogProjectR, Verbose, TEXT("No health bar widget on %s"), *GetName());
+	}
 }
 
 float AProjectREnemy::GetInitialMaxHealth() const
@@ -32,6 +56,7 @@ float AProjectREnemy::GetInitialMaxHealth() const
 void AProjectREnemy::HandleDamaged(float Damage)
 {
 	if (IsDead()) { return; }
+	HealthBarComponent->SetVisibility(true);
 	if (HasHitReactAbility())
 	{
 		Super::HandleDamaged(Damage);
@@ -49,6 +74,7 @@ void AProjectREnemy::HandleDeath()
 	{
 		return;
 	}
+	HealthBarComponent->SetVisibility(false);
 	Super::HandleDeath();
 	if (!EnemyData)
 	{

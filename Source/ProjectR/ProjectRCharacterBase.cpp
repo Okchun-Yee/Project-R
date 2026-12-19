@@ -6,7 +6,10 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "Engine/World.h"
 #include "ProjectRGameplayTags.h"
+#include "UI/ProjectRHUD.h"
 
 AProjectRCharacterBase::AProjectRCharacterBase()
 {
@@ -29,6 +32,7 @@ void AProjectRCharacterBase::PossessedBy(AController* NewController)
 	{
 		AttributeSet->OnOutOfHealth.AddUObject(this, &AProjectRCharacterBase::HandleDeath);
 		AttributeSet->OnDamaged.AddUObject(this, &AProjectRCharacterBase::HandleDamaged);
+		AttributeSet->OnDamageApplied.AddUObject(this, &AProjectRCharacterBase::HandleDamageApplied);
 		const float InitialMaxHealth = FMath::Max(1.f, GetInitialMaxHealth());
 		AttributeSet->SetMaxHealth(InitialMaxHealth);
 		AttributeSet->SetHealth(InitialMaxHealth);
@@ -66,6 +70,18 @@ bool AProjectRCharacterBase::IsDead() const
 void AProjectRCharacterBase::HandleDamaged(float Damage)
 {
 	SendHitReactEvent(Damage);
+}
+
+void AProjectRCharacterBase::HandleDamageApplied(float Damage)
+{
+	APlayerController* FirstPlayerController = GetWorld()->GetFirstPlayerController();
+	AProjectRHUD* PlayerHUD = FirstPlayerController ? FirstPlayerController->GetHUD<AProjectRHUD>() : nullptr;
+	if (PlayerHUD)
+	{
+		const FVector CapsuleTop = GetCapsuleComponent()->GetComponentLocation()
+			+ FVector::UpVector * GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+		PlayerHUD->ShowDamageNumber(CapsuleTop, Damage, IsPlayerControlled());
+	}
 }
 
 bool AProjectRCharacterBase::SendHitReactEvent(float Damage)

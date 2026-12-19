@@ -5,6 +5,7 @@
 #include "ProjectREnemy.generated.h"
 
 class UProjectREnemyData;
+class UWidgetComponent;
 
 UCLASS()
 class PROJECTR_API AProjectREnemy : public AProjectRCharacterBase
@@ -14,11 +15,16 @@ class PROJECTR_API AProjectREnemy : public AProjectRCharacterBase
 public:
 	AProjectREnemy();
 	const UProjectREnemyData* GetEnemyData() const { return EnemyData; }
+	UWidgetComponent* GetHealthBarComponent() const { return HealthBarComponent.Get(); }
 
 protected:
+	UPROPERTY(VisibleAnywhere, Category="UI")
+	TObjectPtr<UWidgetComponent> HealthBarComponent;
+
 	UPROPERTY(EditDefaultsOnly, Category="Enemy")
 	TObjectPtr<UProjectREnemyData> EnemyData;
 
+	virtual void BeginPlay() override;
 	virtual float GetInitialMaxHealth() const override;
 	virtual void HandleDamaged(float Damage) override;
 	virtual void HandleDeath() override;

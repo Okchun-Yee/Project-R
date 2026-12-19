@@ -33,6 +33,10 @@ void UProjectRAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCa
 	const float HealthBefore = GetHealth();
 	const float HealthAfter = FMath::Clamp(HealthBefore - Damage, 0.f, GetMaxHealth());
 	SetHealth(HealthAfter);
+	if (HealthBefore > 0.f)
+	{
+		OnDamageApplied.Broadcast(Damage);
+	}
 	UE_LOG(LogProjectRAbility, Log, TEXT("%s received %g damage: Health %g -> %g"), *GetNameSafe(GetOwningActor()), Damage, HealthBefore, HealthAfter);
 	if (HealthBefore > 0.f && HealthAfter == 0.f && !bOutOfHealthNotified)
 	{

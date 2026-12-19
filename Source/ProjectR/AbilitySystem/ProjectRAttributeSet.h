@@ -13,6 +13,7 @@
 
 DECLARE_MULTICAST_DELEGATE(FProjectROutOfHealth);
 DECLARE_MULTICAST_DELEGATE_OneParam(FProjectRDamaged, float);
+DECLARE_MULTICAST_DELEGATE_OneParam(FProjectRDamageApplied, float);
 
 UCLASS()
 class PROJECTR_API UProjectRAttributeSet : public UAttributeSet
@@ -35,6 +36,7 @@ public:
 
 	FProjectROutOfHealth OnOutOfHealth;
 	FProjectRDamaged OnDamaged;
+	FProjectRDamageApplied OnDamageApplied;
 
 	virtual void PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue) override;
 	virtual void PostGameplayEffectExecute(const FGameplayEffectModCallbackData& Data) override;
