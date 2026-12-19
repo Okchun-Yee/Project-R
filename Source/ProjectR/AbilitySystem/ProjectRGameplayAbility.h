@@ -6,7 +6,7 @@
 #include "ProjectRGameplayAbility.generated.h"
 
 class UAnimMontage;
-class AProjectRCharacterBase;
+struct FHitResult;
 struct FProjectRHitFeedbackRow;
 
 enum class EProjectRAbilityEndReason : uint8 { Finished, Canceled, Failed };
@@ -29,7 +29,7 @@ protected:
 	FDataTableRowHandle HitFeedback;
 
 	const FProjectRHitFeedbackRow* FindHitFeedback(FName& OutRowName);
-	void PlayHitFeedback(TConstArrayView<AProjectRCharacterBase*> DamagedTargets);
+	void PlayHitFeedback(TConstArrayView<FHitResult> DamagedHits);
 
 	UPROPERTY(EditDefaultsOnly, Category="Cooldown", meta=(ClampMin="0"))
 	float CooldownDuration = 0.f;

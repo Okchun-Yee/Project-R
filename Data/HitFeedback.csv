@@ -1,6 +1,6 @@
 ﻿FeedbackID,HitStopTime,FlashTime,FlashColor,HitSound,SparkVfx,SparkScale
-Light,0.05,0.21,"(R=3.0,G=3.0,B=3.0,A=1.0)",,,1.0
-Heavy,0.08,0.10,"(R=1.0,G=1.0,B=1.0,A=1.0)",,,1.5
-Ultimate,0.12,0.12,"(R=1.0,G=1.0,B=1.0,A=1.0)",,,2.0
-EnemyLight,0,0.21,"(R=1.0,G=0.0,B=0.0,A=1.0)",,,1.0
-EnemyHeavy,0,0.15,"(R=1.0,G=0.0,B=0.0,A=1.0)",,,1.5
+Light,0.05,0.21,"(R=3.0,G=3.0,B=3.0,A=1.0)",,NiagaraSystem'/Game/ProjectR/Vfx/NS_HitSpark.NS_HitSpark',2.0
+Heavy,0.08,0.10,"(R=1.0,G=1.0,B=1.0,A=1.0)",,NiagaraSystem'/Game/ProjectR/Vfx/NS_HitSpark.NS_HitSpark',1.5
+Ultimate,0.12,0.12,"(R=1.0,G=1.0,B=1.0,A=1.0)",,NiagaraSystem'/Game/ProjectR/Vfx/NS_HitSpark.NS_HitSpark',2.0
+EnemyLight,0,0.21,"(R=1.0,G=0.0,B=0.0,A=1.0)",,NiagaraSystem'/Game/ProjectR/Vfx/NS_HitSpark.NS_HitSpark',1.5
+EnemyHeavy,0,0.15,"(R=1.0,G=0.0,B=0.0,A=1.0)",,NiagaraSystem'/Game/ProjectR/Vfx/NS_HitSpark.NS_HitSpark',1.5

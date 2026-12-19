@@ -1,6 +1,9 @@
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+#include <atomic>
+#include "Misc/OutputDevice.h"
+#include "Misc/OutputDeviceRedirector.h"
 #include "AIController.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_BasicAttack.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_Dodge.h"
@@ -14,6 +17,7 @@
 #include "Animation/ProjectRAnimNotifyState_HitWindow.h"
 #include "Combat/ProjectRHitFeedback.h"
 #include "Combat/ProjectRHitFeedbackComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Enemy/ProjectREnemyData.h"
 #include "Engine/SkeletalMesh.h"
@@ -22,6 +26,9 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "Materials/Material.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "NiagaraComponent.h"
+#include "NiagaraSystem.h"
+#include "UObject/UObjectIterator.h"
 #include "ProjectRGameplayTags.h"
 #include "Tests/Support/ProjectRTestCharacter.h"
 #include "Tests/Support/ProjectRTestEnemy.h"
@@ -440,6 +447,173 @@ bool FProjectRHitFeedbackZoomEffectTest::RunTest(const FString& Parameters)
 	const float During = Boom->TargetArmLength;
 	World.Advance(0.1f);
 	TestTrue(TEXT("Zoom keeps interpolating"), Boom->TargetArmLength < During);
+	return true;
+}
+
+IMPLEMENT_COMPLEX_AUTOMATION_TEST(FProjectRSparkPointTest, "ProjectR.Combat.HitFeedbackEffect.SparkPoint", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+void FProjectRSparkPointTest::GetTests(TArray<FString>& Names, TArray<FString>& Commands) const
+{
+	const TArray<FString> Cases = {TEXT("Center"), TEXT("Halfway"), TEXT("Surface"), TEXT("BelowZeroRatio"),
+		TEXT("AboveOneRatio"), TEXT("TraceAbove"), TEXT("TraceBelow"), TEXT("TraceAxis"), TEXT("Transformed"), TEXT("IgnoresImpact")};
+	Names.Append(Cases);
+	Commands.Append(Cases);
+}
+
+bool FProjectRSparkPointTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectRHitFeedbackEffectTests;
+	FFixture F;
+	AProjectRTestEnemy& Target = F.Enemy();
+	UCapsuleComponent* Capsule = Target.GetCapsuleComponent();
+	Capsule->SetCapsuleSize(30.f, 80.f);
+	float Ratio = 0.5f;
+	float ExpectedRatio = 0.5f;
+	if (Parameters == TEXT("Center")) { Ratio = ExpectedRatio = 0.f; }
+	if (Parameters == TEXT("Surface")) { Ratio = ExpectedRatio = 1.f; }
+	if (Parameters == TEXT("BelowZeroRatio")) { Ratio = -0.5f; ExpectedRatio = 0.f; }
+	if (Parameters == TEXT("AboveOneRatio")) { Ratio = 1.5f; ExpectedRatio = 1.f; }
+	FVector ExpectedNormal = -FVector::XAxisVector;
+	if (Parameters == TEXT("Transformed"))
+	{
+		Target.SetActorLocation(FVector(420.f, -230.f, 175.f));
+		Target.SetActorRotation(FRotator(0.f, 125.f, 0.f));
+		Target.SetActorScale3D(FVector(1.5f));
+		// A side direction distinct from forward verifies TraceStart drives placement.
+		ExpectedNormal = Target.GetActorRightVector().GetSafeNormal2D();
+	}
+	const FVector Center = Capsule->GetComponentLocation();
+	FHitResult Hit;
+	Hit.TraceStart = Center + ExpectedNormal * 200.f;
+	Hit.ImpactPoint = FVector(14.f, 25.f, 36.f);
+	Hit.ImpactNormal = FVector::YAxisVector;
+	if (Parameters == TEXT("TraceAbove")) { Hit.TraceStart.Z = Center.Z + 500.f; }
+	if (Parameters == TEXT("TraceBelow")) { Hit.TraceStart.Z = Center.Z - 500.f; }
+	if (Parameters == TEXT("TraceAxis"))
+	{
+		Target.SetActorRotation(FRotator(0.f, 65.f, 0.f));
+		Hit.TraceStart = Center + FVector(0.f, 0.f, 500.f);
+		ExpectedNormal = Target.GetActorForwardVector().GetSafeNormal2D();
+	}
+	const FVector ExpectedLocation = Center + ExpectedNormal * Capsule->GetScaledCapsuleRadius() * ExpectedRatio;
+	FVector Location, Normal;
+	UProjectRHitFeedbackComponent::ResolveSparkPoint(Target, Hit, Ratio, Location, Normal);
+	TestTrue(TEXT("Resolved spark location"), Location.Equals(ExpectedLocation, 0.001f));
+	TestTrue(TEXT("Spark stays at capsule center height"), FMath::IsNearlyEqual(Location.Z, Center.Z, 0.001));
+	TestTrue(TEXT("Resolved outward normal"), Normal.Equals(ExpectedNormal, 0.001f));
+	if (Parameters == TEXT("IgnoresImpact"))
+	{
+		const FVector OriginalLocation = Location;
+		const FVector OriginalNormal = Normal;
+		Hit.bStartPenetrating = true;
+		UProjectRHitFeedbackComponent::ResolveSparkPoint(Target, Hit, Ratio, Location, Normal);
+		TestTrue(TEXT("Initial overlap does not change location"), Location.Equals(OriginalLocation));
+		TestTrue(TEXT("Initial overlap does not change normal"), Normal.Equals(OriginalNormal));
+		Hit.ImpactPoint = FVector(-900.f, 800.f, -700.f);
+		Hit.ImpactNormal = FVector::ZeroVector;
+		UProjectRHitFeedbackComponent::ResolveSparkPoint(Target, Hit, Ratio, Location, Normal);
+		TestTrue(TEXT("Impact data does not change location"), Location.Equals(OriginalLocation));
+		TestTrue(TEXT("Impact data does not change normal"), Normal.Equals(OriginalNormal));
+	}
+	return true;
+}
+
+IMPLEMENT_COMPLEX_AUTOMATION_TEST(FProjectRSparkSweepTest, "ProjectR.Combat.HitFeedbackEffect.SparkSweep", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+void FProjectRSparkSweepTest::GetTests(TArray<FString>& Names, TArray<FString>& Commands) const
+{
+	const TArray<FString> Cases = {TEXT("Normal"), TEXT("StartedOverlapped"), TEXT("EnemyHitsPlayerTeam")};
+	Names.Append(Cases);
+	Commands.Append(Cases);
+}
+
+bool FProjectRSparkSweepTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectRHitFeedbackEffectTests;
+	FFixture F;
+	const bool bOverlap = Parameters == TEXT("StartedOverlapped");
+	const bool bEnemyAttack = Parameters == TEXT("EnemyHitsPlayerTeam");
+	AProjectRCharacterBase* Attacker = &F.Attacker;
+	AProjectRTestEnemy& Target = F.Enemy(FVector(bEnemyAttack ? 620.f : bOverlap ? 80.f : 120.f, 0.f, 0.f));
+	if (bEnemyAttack)
+	{
+		// Keep the recording fixture, but give the target the player's team.
+		*FindFProperty<FStructProperty>(Target.GetClass(), TEXT("TeamId"))->ContainerPtrToValuePtr<FGenericTeamId>(&Target) = FGenericTeamId(0);
+		Attacker = &F.Enemy(FVector(500.f, 0.f, 0.f));
+		UAbilitySystemComponent* EnemyASC = Attacker->GetAbilitySystemComponent();
+		const FGameplayAbilitySpecHandle Handle = EnemyASC->GiveAbility(FGameplayAbilitySpec(UProjectRAbility_BasicAttack::StaticClass(), 1));
+		UProjectRGameplayAbility* Ability = CastChecked<UProjectRGameplayAbility>(EnemyASC->FindAbilitySpecFromHandle(Handle)->GetPrimaryInstance());
+		FDataTableRowHandle* Row = FindFProperty<FStructProperty>(Ability->GetClass(), TEXT("HitFeedback"))->ContainerPtrToValuePtr<FDataTableRowHandle>(Ability);
+		Row->DataTable = F.Table;
+		Row->RowName = TEXT("Light");
+		if (!TestTrue(TEXT("Enemy attack activated"), EnemyASC->TryActivateAbility(Handle))) { return false; }
+		UAnimMontage* Montage = NewObject<UAnimMontage>(Ability);
+		SetObject(Ability, TEXT("ActionPhaseMontage"), Montage);
+		UProjectRAnimNotifyState_HitWindow* Notify = NewObject<UProjectRAnimNotifyState_HitWindow>(Ability);
+		Notify->NotifyBegin(Attacker->GetMesh(), Montage, 0.1f, FAnimNotifyEventReference());
+		Notify->NotifyEnd(Attacker->GetMesh(), Montage, FAnimNotifyEventReference());
+		TestEqual(TEXT("Enemy attacker team"), Attacker->GetGenericTeamId().GetId(), FGenericTeamId(1).GetId());
+		TestEqual(TEXT("Player target team"), Target.GetGenericTeamId().GetId(), FGenericTeamId(0).GetId());
+		EnemyASC->CancelAllAbilities();
+	}
+	else
+	{
+		if (!TestTrue(TEXT("Attack activated"), F.Activate())) { return false; }
+		F.Window();
+	}
+	TestEqual(TEXT("Sweep damaged target once"), Target.HitFeedbackCount, 1);
+	TestEqual(TEXT("Sweep damage applied"), FFixture::Health(Target), 90.f);
+	const FHitResult& Hit = Target.LastHit;
+	TestTrue(TEXT("Sweep hit reaches feedback"), Hit.GetActor() == &Target);
+	TestTrue(TEXT("Feedback retains actual attacker"), Target.LastHitFeedbackAttacker.Get() == Attacker);
+	TestEqual(TEXT("Initial overlap flag preserved"), bool(Hit.bStartPenetrating), bOverlap);
+	const float Ratio = FindFProperty<FFloatProperty>(Target.GetHitFeedbackComponent()->GetClass(), TEXT("SparkSurfaceRatio"))->GetPropertyValue_InContainer(Target.GetHitFeedbackComponent());
+	TestEqual(TEXT("Default spark surface ratio"), Ratio, 0.5f);
+	FVector Location, Normal;
+	UProjectRHitFeedbackComponent::ResolveSparkPoint(Target, Hit, Ratio, Location, Normal);
+	const UCapsuleComponent* Capsule = Target.GetCapsuleComponent();
+	const FVector Center = Capsule->GetComponentLocation();
+	const FVector TowardAttacker = (Attacker->GetActorLocation() - Center).GetSafeNormal2D();
+	const FVector ExpectedLocation = Center + TowardAttacker * Capsule->GetScaledCapsuleRadius() * Ratio;
+	TestTrue(TEXT("Spark halfway toward capsule surface on attacker side"), Location.Equals(ExpectedLocation, 0.1f));
+	TestTrue(TEXT("Normal faces attacker"), Normal.Equals(TowardAttacker, 0.001f));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectRSparkDisabledTest, "ProjectR.Combat.HitFeedbackEffect.SparkDisabled", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectRSparkDisabledTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectRHitFeedbackEffectTests;
+	FFixture F;
+	auto CountSystems = [&F]()
+	{
+		int32 Count = 0;
+		for (TObjectIterator<UNiagaraComponent> It; It; ++It)
+		{
+			if (It->GetWorld() == &F.World) { ++Count; }
+		}
+		return Count;
+	};
+	const int32 Before = CountSystems();
+	UProjectRHitFeedbackComponent* Component = F.Attacker.GetHitFeedbackComponent();
+	const FHitResult Hit;
+	struct FWarningLogs : FOutputDevice
+	{
+		std::atomic<int32> Count{0};
+		FWarningLogs() { GLog->Flush(); GLog->AddOutputDevice(this); }
+		~FWarningLogs() { GLog->Flush(); GLog->RemoveOutputDevice(this); }
+		virtual void Serialize(const TCHAR* Message, ELogVerbosity::Type Verbosity, const FName& Category) override
+		{
+			if (Verbosity == ELogVerbosity::Warning) { ++Count; }
+		}
+	} Logs;
+	Component->PlaySpark(nullptr, 1.f, Hit);
+	UNiagaraSystem* System = NewObject<UNiagaraSystem>();
+	Component->PlaySpark(System, 0.f, Hit);
+	Component->PlaySpark(System, -1.f, Hit);
+	GLog->Flush();
+	TestEqual(TEXT("Disabled sparks emit no warnings"), Logs.Count.load(), 0);
+	TestEqual(TEXT("Disabled sparks create no Niagara components"), CountSystems(), Before);
+	TestFalse(TEXT("Disabled sparks do not enable ticking"), Component->IsComponentTickEnabled());
+	TestFalse(TEXT("Disabled sparks do not start hit stop"), Component->IsHitStopped());
 	return true;
 }
 #endif

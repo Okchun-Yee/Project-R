@@ -202,7 +202,7 @@ void UProjectRAbility_BasicAttack::OnHitWindowBegin()
 
 	// A multi sweep reports components, so two colliders on one actor can yield two hits.
 	TSet<AActor*> HitActors;
-	TArray<TWeakObjectPtr<AProjectRCharacterBase>> DamagedTargets;
+	TArray<FHitResult> DamagedHits;
 	FGameplayEffectSpecHandle DamageSpec;
 	for (const FHitResult& Hit : Hits)
 	{
@@ -235,9 +235,9 @@ void UProjectRAbility_BasicAttack::OnHitWindowBegin()
 		const FActiveGameplayEffectHandle Applied = GetAbilitySystemComponentFromActorInfo()->ApplyGameplayEffectSpecToTarget(*DamageSpec.Data.Get(), TargetASC);
 		if (Applied.WasSuccessfullyApplied())
 		{
-			if (AProjectRCharacterBase* DamagedTarget = Cast<AProjectRCharacterBase>(Target))
+			if (Cast<AProjectRCharacterBase>(Target))
 			{
-				DamagedTargets.Add(DamagedTarget);
+				DamagedHits.Add(Hit);
 			}
 		}
 		const FString Result = Applied.WasSuccessfullyApplied() ? FString(TEXT("applied"))
@@ -245,12 +245,7 @@ void UProjectRAbility_BasicAttack::OnHitWindowBegin()
 				: TargetASC->HasMatchingGameplayTag(Status_Invincible) ? TEXT("Invincible") : TEXT("other"));
 		UE_LOG(LogProjectRAbility, Log, TEXT("%s hit %s: damage %g %s"), *Avatar->GetName(), *Target->GetName(), Damage, *Result);
 	}
-	TArray<AProjectRCharacterBase*> ValidTargets;
-	for (const TWeakObjectPtr<AProjectRCharacterBase>& Target : DamagedTargets)
-	{
-		if (Target.IsValid()) { ValidTargets.Add(Target.Get()); }
-	}
-	PlayHitFeedback(ValidTargets);
+	PlayHitFeedback(DamagedHits);
 }
 
 void UProjectRAbility_BasicAttack::ResetRuntimeState()

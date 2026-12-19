@@ -1,6 +1,6 @@
 # GUIDE-ContentStructure
 
-Version: 0.5 (2026-12-19). Folder layout and asset naming under `Content/`.
+Version: 0.6 (2026-12-19). Folder layout and asset naming under `Content/`.
 
 Based on the Allar Unreal Engine style guide (https://github.com/Allar/ue5-style-guide, section 1 "Asset Naming Conventions" and section 2 "Content Directory Structure"), adapted for this project. Where this guide and the style guide differ, this guide applies.
 
@@ -14,6 +14,7 @@ Content/
     Core/                   Blueprint children of the core C++ classes (GameMode, Character, PlayerController)
     Input/                  Input actions and mapping contexts
     Abilities/              Ability sets; later ability, effect, and cue Blueprints
+      DataTable/            Data tables read by abilities, for example DT_HitFeedback
     AI/                     StateTrees shared by several enemies (common tree, combat subtrees); a tree used by one enemy lives in that enemy's folder
     Characters/
       Player/
@@ -21,6 +22,7 @@ Content/
     UI/
     Maps/                   Every map, in subfolders if needed
     Sounds/                 Sounds shared across features: hit, swing, UI
+    Vfx/                    Niagara systems and effect types shared across features
     Material/               Shared materials not owned by one feature: master materials, material functions, utility textures
   KayKit/                   KayKit asset packs (CC0), shared Rig_Medium skeleton; see the exception in §2
   Characters/Mannequins/    UE template content (kept outside ProjectR/)
@@ -34,7 +36,7 @@ Content/
 ## 2. Folder Rules
 
 - Folder names are PascalCase, with no spaces and only `A-Z`, `a-z`, `0-9`, and `_`.
-- Group by feature, not by asset type. Do not create `Assets`, `Meshes`, `Textures`, or `Materials` folders inside a feature folder; asset prefixes and Content Browser filters already separate types. A character's meshes, animations, and materials live in that character's folder. The one exception is the top-level `ProjectR/Material/` for materials shared across features (the style guide's `MaterialLibrary`). (User Decision: 2026-12-08) A second exception is the top-level `ProjectR/Sounds/` for sounds shared across features. Source `.wav` files stay outside `Content/`; only the imported assets are kept there. (User Decision: 2026-12-19)
+- Group by feature, not by asset type. Do not create `Assets`, `Meshes`, `Textures`, or `Materials` folders inside a feature folder; asset prefixes and Content Browser filters already separate types. A character's meshes, animations, and materials live in that character's folder. The one exception is the top-level `ProjectR/Material/` for materials shared across features (the style guide's `MaterialLibrary`). (User Decision: 2026-12-08) A second exception is the top-level `ProjectR/Sounds/` for sounds shared across features. Source `.wav` files stay outside `Content/`; only the imported assets are kept there. (User Decision: 2026-12-19) A third exception is the top-level `ProjectR/Vfx/` for effects shared across features. Effects copied from a marketplace pack go there before they are changed. (User Decision: 2026-12-19)
 - Template, sample, and marketplace content stays in its own top-level folder outside `ProjectR/`. Copy an asset into `ProjectR/` before changing it for the project.
 - Exception, `KayKit/`: import-level changes are made in place, not on copies. These are renaming and moving the imported assets, the shared skeleton, retargeting and root motion settings on animation sequences, import settings, and reimport. Project assets built on top of KayKit (montages, Anim Blueprints, material instances, Blueprints) are created under `ProjectR/`. Edits to the mesh or animation data itself are made in an external tool and reimported over the same asset, keeping the shared skeleton `SKEL_KayKit_RigMedium`. (User Decision: 2026-12-08)
 - KayKit attachments: the top bone `Rig_Medium` of `SKEL_KayKit_RigMedium` has a world scale of 100 (the FBX metre-to-centimetre conversion), so every bone below it does too. Anything attached to a KayKit character (weapons, props, effects) goes on a socket of the shared skeleton with a relative scale of 0.01, never directly on a bone and never on a same-named mesh socket, which would override the skeleton socket. Current sockets: `WeaponSocket_R` on `handslot_r`. The Interchange and legacy FBX importers, Offset Uniform Scale, and the glTF files did not remove the scale. (User Decision: 2026-12-09)

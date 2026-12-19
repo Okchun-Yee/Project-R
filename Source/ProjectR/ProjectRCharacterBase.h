@@ -11,6 +11,7 @@ class UProjectRAbilitySet;
 class UProjectRAttributeSet;
 class UProjectRHitFeedbackComponent;
 struct FProjectRHitFeedbackRow;
+struct FHitResult;
 
 UCLASS(Abstract)
 class PROJECTR_API AProjectRCharacterBase : public ACharacter, public IAbilitySystemInterface, public IGenericTeamAgentInterface
@@ -58,5 +59,5 @@ public:
 	virtual FGenericTeamId GetGenericTeamId() const override { return TeamId; }
 	bool IsDead() const;
 	UProjectRHitFeedbackComponent* GetHitFeedbackComponent() const { return HitFeedbackComponent.Get(); }
-	virtual void ReceiveHitFeedback(const FProjectRHitFeedbackRow& Feedback, const AActor* Attacker);
+	virtual void ReceiveHitFeedback(const FProjectRHitFeedbackRow& Feedback, const AActor* Attacker, const FHitResult& Hit);
 };

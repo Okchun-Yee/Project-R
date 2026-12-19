@@ -19,6 +19,7 @@
 #include "Misc/OutputDevice.h"
 #include "Misc/OutputDeviceRedirector.h"
 #include "Misc/Paths.h"
+#include "NiagaraSystem.h"
 #include "ProjectRGameplayTags.h"
 #include "Tests/Support/ProjectRTestCharacter.h"
 #include "Tests/Support/ProjectRTestEnemy.h"
@@ -147,7 +148,7 @@ void CheckRow(FAutomationTestBase& Test, const FProjectRHitFeedbackRow& Actual, 
 	Test.TestEqual(TEXT("Flash color"), Actual.FlashColor, Expected.FlashColor);
 	Test.TestEqual(TEXT("Spark scale"), Actual.SparkScale, Expected.SparkScale);
 	Test.TestNull(TEXT("Silent"), Actual.HitSound.Get());
-	Test.TestNull(TEXT("No spark"), Actual.SparkVfx.Get());
+	Test.TestTrue(TEXT("Spark system matches row"), Actual.SparkVfx == Expected.SparkVfx);
 }
 }
 
@@ -212,6 +213,7 @@ bool FProjectRHitFeedbackTargetsTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("One feedback per target"), Target->HitFeedbackCount, 1);
 		TestEqual(TEXT("Damage preserved"), FFixture::Health(*Target), 90.f);
 		TestTrue(TEXT("Attacker retained"), Target->LastHitFeedbackAttacker.Get() == &F.Attacker);
+		TestTrue(TEXT("Each target retains its own hit"), Target->LastHit.GetActor() == Target);
 		CheckRow(*this, Target->LastHitFeedback, MakeRow(0.08f, 0.10f, FLinearColor::White, 1.5f));
 	}
 	TestEqual(TEXT("One per-attack log for whole window"), Logs.PlayCount(), 1);
@@ -401,13 +403,20 @@ bool FProjectRHitFeedbackCsvTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Exactly five grades"), Table->GetRowNames().Num(), 5);
 	const FName Names[] = {TEXT("Light"), TEXT("Heavy"), TEXT("Ultimate"), TEXT("EnemyLight"), TEXT("EnemyHeavy")};
 	const FProjectRHitFeedbackRow Rows[] = {
-		MakeRow(0.05f, 0.21f, FLinearColor(3.f, 3.f, 3.f), 1.f), MakeRow(0.08f, 0.10f, FLinearColor::White, 1.5f),
-		MakeRow(0.12f, 0.12f, FLinearColor::White, 2.f), MakeRow(0.f, 0.21f, FLinearColor::Red, 1.f),
+		MakeRow(0.05f, 0.21f, FLinearColor(3.f, 3.f, 3.f), 2.f), MakeRow(0.08f, 0.10f, FLinearColor::White, 1.5f),
+		MakeRow(0.12f, 0.12f, FLinearColor::White, 2.f), MakeRow(0.f, 0.21f, FLinearColor::Red, 1.5f),
 		MakeRow(0.f, 0.15f, FLinearColor::Red, 1.5f)};
 	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Names); ++Index)
 	{
 		const FProjectRHitFeedbackRow* Row = Table->FindRow<FProjectRHitFeedbackRow>(Names[Index], TEXT("Test"), false);
-		if (TestNotNull(*Names[Index].ToString(), Row)) { CheckRow(*this, *Row, Rows[Index]); }
+		if (TestNotNull(*Names[Index].ToString(), Row))
+		{
+			FProjectRHitFeedbackRow Expected = Rows[Index];
+			Expected.SparkVfx = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/ProjectR/Vfx/NS_HitSpark.NS_HitSpark"));
+			TestNotNull(TEXT("Required spark asset loads"), Expected.SparkVfx.Get());
+			CheckRow(*this, *Row, Expected);
+			TestEqual(TEXT("CSV spark asset path"), GetPathNameSafe(Row->SparkVfx.Get()), FString(TEXT("/Game/ProjectR/Vfx/NS_HitSpark.NS_HitSpark")));
+		}
 	}
 	return true;
 }

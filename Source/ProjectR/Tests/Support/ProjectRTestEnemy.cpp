@@ -2,12 +2,13 @@
 #include "Enemy/ProjectREnemyData.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
-void AProjectRTestEnemy::ReceiveHitFeedback(const FProjectRHitFeedbackRow& Feedback, const AActor* Attacker)
+void AProjectRTestEnemy::ReceiveHitFeedback(const FProjectRHitFeedbackRow& Feedback, const AActor* Attacker, const FHitResult& Hit)
 {
 	++HitFeedbackCount;
 	LastHitFeedback = Feedback;
 	LastHitFeedbackAttacker = Attacker;
-	Super::ReceiveHitFeedback(Feedback, Attacker);
+	LastHit = Hit;
+	Super::ReceiveHitFeedback(Feedback, Attacker, Hit);
 }
 
 void AProjectRTestEnemy::SetTestEnemyData(UProjectREnemyData* Data)

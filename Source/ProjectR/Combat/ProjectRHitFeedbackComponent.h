@@ -5,6 +5,9 @@
 #include "Engine/TimerHandle.h"
 #include "ProjectRHitFeedbackComponent.generated.h"
 
+class ACharacter;
+class UNiagaraSystem;
+struct FHitResult;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 
@@ -16,6 +19,8 @@ class PROJECTR_API UProjectRHitFeedbackComponent : public UActorComponent
 public:
 	UProjectRHitFeedbackComponent();
 	void PlayFlash(const FLinearColor& Color, float Duration);
+	void PlaySpark(UNiagaraSystem* System, float Scale, const FHitResult& Hit);
+	static void ResolveSparkPoint(const ACharacter& Target, const FHitResult& Hit, float SurfaceRatio, FVector& OutLocation, FVector& OutNormal);
 	void StartHitStop(float Duration);
 	void StopHitStop();
 	bool IsHitStopped() const { return bHitStopped; }
@@ -30,6 +35,10 @@ private:
 
 	UPROPERTY(EditDefaultsOnly, Category="Feedback", meta=(ClampMin="0", ClampMax="1"))
 	float FlashMaxOpacity = 0.7f;
+
+	// 0 = capsule center, 1 = capsule surface.
+	UPROPERTY(EditDefaultsOnly, Category="Feedback", meta=(ClampMin="0", ClampMax="1"))
+	float SparkSurfaceRatio = 0.5f;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> FlashInstance;

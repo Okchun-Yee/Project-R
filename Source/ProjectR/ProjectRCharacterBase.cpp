@@ -13,9 +13,10 @@
 #include "Combat/ProjectRHitFeedback.h"
 #include "Combat/ProjectRHitFeedbackComponent.h"
 
-void AProjectRCharacterBase::ReceiveHitFeedback(const FProjectRHitFeedbackRow& Feedback, const AActor* Attacker)
+void AProjectRCharacterBase::ReceiveHitFeedback(const FProjectRHitFeedbackRow& Feedback, const AActor* Attacker, const FHitResult& Hit)
 {
 	HitFeedbackComponent->PlayFlash(Feedback.FlashColor, Feedback.FlashTime);
+	HitFeedbackComponent->PlaySpark(Feedback.SparkVfx.Get(), Feedback.SparkScale, Hit);
 	if (!AbilitySystemComponent->HasMatchingGameplayTag(ProjectRGameplayTags::Status_SuperArmor))
 	{
 		HitFeedbackComponent->StartHitStop(Feedback.HitStopTime);

@@ -8,6 +8,7 @@
 #include "ProjectRGameplayTags.h"
 #include "Combat/ProjectRHitFeedback.h"
 #include "Combat/ProjectRHitFeedbackComponent.h"
+#include "Engine/HitResult.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
 #include "ProjectRCharacterBase.h"
@@ -42,19 +43,20 @@ const FProjectRHitFeedbackRow* UProjectRGameplayAbility::FindHitFeedback(FName& 
 	return Row;
 }
 
-void UProjectRGameplayAbility::PlayHitFeedback(TConstArrayView<AProjectRCharacterBase*> DamagedTargets)
+void UProjectRGameplayAbility::PlayHitFeedback(TConstArrayView<FHitResult> DamagedHits)
 {
-	if (DamagedTargets.IsEmpty()) { return; }
+	if (DamagedHits.IsEmpty()) { return; }
 	FName Grade;
 	const FProjectRHitFeedbackRow* Row = FindHitFeedback(Grade);
 	if (!Row) { return; }
 	const AActor* Avatar = GetAvatarActorFromActorInfo();
 	int32 TargetCount = 0;
-	for (AProjectRCharacterBase* Target : DamagedTargets)
+	for (const FHitResult& Hit : DamagedHits)
 	{
+		AProjectRCharacterBase* Target = Cast<AProjectRCharacterBase>(Hit.GetActor());
 		if (IsValid(Target))
 		{
-			Target->ReceiveHitFeedback(*Row, Avatar);
+			Target->ReceiveHitFeedback(*Row, Avatar, Hit);
 			++TargetCount;
 		}
 	}

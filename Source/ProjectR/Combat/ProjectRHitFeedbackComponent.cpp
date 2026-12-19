@@ -1,6 +1,11 @@
 #include "Combat/ProjectRHitFeedbackComponent.h"
 #include "Combat/ProjectRHitFeedback.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/HitResult.h"
+#include "Math/RotationMatrix.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -34,6 +39,30 @@ void UProjectRHitFeedbackComponent::PlayFlash(const FLinearColor& Color, float D
 	FlashDuration = Duration;
 	SetComponentTickEnabled(true);
 	UE_LOG(LogProjectRFeedback, Verbose, TEXT("Flash started on %s for %g"), *OwnerCharacter->GetName(), Duration);
+}
+
+void UProjectRHitFeedbackComponent::ResolveSparkPoint(const ACharacter& Target, const FHitResult& Hit, float SurfaceRatio, FVector& OutLocation, FVector& OutNormal)
+{
+	const UCapsuleComponent* Capsule = Target.GetCapsuleComponent();
+	const FVector Center = Capsule->GetComponentLocation();
+	FVector Direction = (Hit.TraceStart - Center).GetSafeNormal2D();
+	if (Direction.IsNearlyZero()) { Direction = Target.GetActorForwardVector().GetSafeNormal2D(); }
+	OutLocation = Center + Direction * Capsule->GetScaledCapsuleRadius() * FMath::Clamp(SurfaceRatio, 0.f, 1.f);
+	OutNormal = Direction;
+}
+
+void UProjectRHitFeedbackComponent::PlaySpark(UNiagaraSystem* System, float Scale, const FHitResult& Hit)
+{
+	if (!System || Scale <= 0.f) { return; }
+	const ACharacter* OwnerCharacter = Cast<ACharacter>(GetOwner());
+	if (!OwnerCharacter) { return; }
+	FVector Location, Normal;
+	ResolveSparkPoint(*OwnerCharacter, Hit, SparkSurfaceRatio, Location, Normal);
+	// World-space sparks keep moving during the target's CustomTimeDilation hit stop.
+	UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetOwner(), System, Location,
+		FRotationMatrix::MakeFromX(Normal).Rotator(), FVector(Scale), true, true, ENCPoolMethod::AutoRelease);
+	UE_LOG(LogProjectRFeedback, Verbose, TEXT("Spark on %s: system %s, location %s"),
+		*OwnerCharacter->GetName(), *GetNameSafe(System), *Location.ToString());
 }
 
 void UProjectRHitFeedbackComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)

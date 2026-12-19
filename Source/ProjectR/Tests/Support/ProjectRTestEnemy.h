@@ -5,6 +5,7 @@
 #include "AbilitySystem/ProjectRGameplayAbility.h"
 #include "Enemy/ProjectREnemy.h"
 #include "Combat/ProjectRHitFeedback.h"
+#include "Engine/HitResult.h"
 #include "ProjectRTestEnemy.generated.h"
 
 // Native fixtures avoid enemy Blueprints and StateTree assets in automation.
@@ -18,8 +19,9 @@ public:
 	int32 HitMontageCount = 0;
 	int32 HitFeedbackCount = 0;
 	FProjectRHitFeedbackRow LastHitFeedback;
+	FHitResult LastHit;
 	TWeakObjectPtr<const AActor> LastHitFeedbackAttacker;
-	virtual void ReceiveHitFeedback(const FProjectRHitFeedbackRow& Feedback, const AActor* Attacker) override;
+	virtual void ReceiveHitFeedback(const FProjectRHitFeedbackRow& Feedback, const AActor* Attacker, const FHitResult& Hit) override;
 	virtual float PlayAnimMontage(UAnimMontage* AnimMontage, float InPlayRate = 1.f, FName StartSectionName = NAME_None) override;
 #endif
 };
