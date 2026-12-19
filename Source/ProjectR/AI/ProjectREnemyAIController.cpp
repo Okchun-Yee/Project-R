@@ -5,6 +5,8 @@
 #include "Enemy/ProjectREnemy.h"
 #include "Enemy/ProjectREnemyData.h"
 #include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GenericTeamAgentInterface.h"
 #include "NavigationSystem.h"
@@ -35,6 +37,9 @@ void AProjectREnemyAIController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
 	if (!InPawn || GetPawn() != InPawn) { return; }
+	const ACharacter* EnemyCharacter = Cast<ACharacter>(InPawn);
+	const UCharacterMovementComponent* Movement = EnemyCharacter ? EnemyCharacter->GetCharacterMovement() : nullptr;
+	DefaultMoveSpeed = Movement ? Movement->MaxWalkSpeed : 0.f;
 	bStoppedForDeath = false;
 	HomeLocation = InPawn->GetActorLocation();
 	StateTreeComponent->RemoveLinkedStateTreeOverrides(AI_State_Combat);
@@ -64,6 +69,21 @@ void AProjectREnemyAIController::OnPossess(APawn* InPawn)
 		StateTreeComponent->StartLogic();
 		UE_LOG(LogProjectRAI, Log, TEXT("Enemy logic start: %s"), *GetNameSafe(InPawn));
 	}
+}
+
+void AProjectREnemyAIController::ApplyMoveSpeed(float RequestedSpeed)
+{
+	ACharacter* EnemyCharacter = Cast<ACharacter>(GetPawn());
+	UCharacterMovementComponent* Movement = EnemyCharacter ? EnemyCharacter->GetCharacterMovement() : nullptr;
+	if (!Movement)
+	{
+		UE_LOG(LogProjectRAI, Verbose, TEXT("Enemy move speed skipped: no character movement on %s"), *GetNameSafe(GetPawn()));
+		return;
+	}
+	const float PreviousSpeed = Movement->MaxWalkSpeed;
+	Movement->MaxWalkSpeed = RequestedSpeed > 0.f ? RequestedSpeed : DefaultMoveSpeed;
+	UE_LOG(LogProjectRAI, Verbose, TEXT("Enemy move speed: %s %.1f -> %.1f (requested %.1f)"),
+		*GetNameSafe(GetPawn()), PreviousSpeed, Movement->MaxWalkSpeed, RequestedSpeed);
 }
 
 void AProjectREnemyAIController::UnregisterDeadTag()

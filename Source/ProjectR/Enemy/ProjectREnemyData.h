@@ -45,6 +45,14 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category="AI", meta=(ClampMin="0"))
 	float RoamWaitTime = 0.f;
 
+	// Max walk speed while roaming; zero uses the Blueprint default.
+	UPROPERTY(EditDefaultsOnly, Category="AI", meta=(ClampMin="0"))
+	float RoamSpeed = 0.f;
+
+	// Max walk speed while chasing or attacking; zero uses the Blueprint default.
+	UPROPERTY(EditDefaultsOnly, Category="AI", meta=(ClampMin="0"))
+	float ChaseSpeed = 0.f;
+
 	UPROPERTY(EditDefaultsOnly, Category="Attributes", meta=(ClampMin="1"))
 	float MaxHealth = 100.f;
 

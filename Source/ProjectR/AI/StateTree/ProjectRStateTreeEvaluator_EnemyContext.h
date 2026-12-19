@@ -34,6 +34,12 @@ struct FProjectRStateTreeEnemyContextInstanceData
 
 	UPROPERTY(EditAnywhere, Category=Output)
 	float RoamWaitTime = 0.f;
+
+	UPROPERTY(EditAnywhere, Category=Output)
+	float RoamSpeed = 0.f;
+
+	UPROPERTY(EditAnywhere, Category=Output)
+	float ChaseSpeed = 0.f;
 };
 
 USTRUCT(meta=(DisplayName="Enemy Context", Category="ProjectR|AI"))

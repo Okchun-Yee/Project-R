@@ -19,6 +19,8 @@ void FProjectRStateTreeEvaluator_EnemyContext::Tick(FStateTreeExecutionContext& 
 	Instance.HomeLocation = FVector::ZeroVector;
 	Instance.AttackInterval = 0.f;
 	Instance.RoamWaitTime = 0.f;
+	Instance.RoamSpeed = 0.f;
+	Instance.ChaseSpeed = 0.f;
 	if (!Controller) { return; }
 	Controller->UpdateTarget();
 	Instance.Target = Controller->GetTarget();
@@ -30,5 +32,7 @@ void FProjectRStateTreeEvaluator_EnemyContext::Tick(FStateTreeExecutionContext& 
 	{
 		Instance.AttackInterval = Data->AttackInterval;
 		Instance.RoamWaitTime = Data->RoamWaitTime;
+		Instance.RoamSpeed = Data->RoamSpeed;
+		Instance.ChaseSpeed = Data->ChaseSpeed;
 	}
 }

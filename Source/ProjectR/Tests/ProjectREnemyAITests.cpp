@@ -9,6 +9,8 @@
 #include "Engine/Engine.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "ProjectRGameplayTags.h"
 #include "Tests/Support/ProjectRTestCharacter.h"
@@ -29,7 +31,7 @@ struct FFixture
 	APlayerController* PlayerController = nullptr;
 	UProjectRAbilitySystemComponent* ASC = nullptr;
 
-	explicit FFixture(bool bLocalPlayer = true)
+	explicit FFixture(bool bLocalPlayer = true, TOptional<float> DefaultMoveSpeed = {})
 	{
 		UWorld& World = TestWorld.Get();
 		Enemy = World.SpawnActorDeferred<AProjectRTestEnemy>(AProjectRTestEnemy::StaticClass(), FTransform::Identity,
@@ -38,6 +40,7 @@ struct FFixture
 		Data = NewObject<UProjectREnemyData>(Enemy);
 		Enemy->SetTestEnemyData(Data);
 		Enemy->FinishSpawning(FTransform::Identity);
+		if (DefaultMoveSpeed.IsSet()) { Enemy->GetCharacterMovement()->MaxWalkSpeed = DefaultMoveSpeed.GetValue(); }
 		Controller = World.SpawnActor<AProjectRTestEnemyAIController>();
 		Controller->Possess(Enemy);
 		ASC = CastChecked<UProjectRAbilitySystemComponent>(Enemy->GetAbilitySystemComponent());
@@ -278,6 +281,83 @@ bool FProjectREnemyAIAttackWaitTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("End delegate removed"), Instance.EndedHandle.IsValid());
 	TestFalse(TEXT("Wait state released"), Instance.WaitState.IsValid());
 	Instance.Cleanup();
+	return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectREnemyAIMoveSpeedCacheTest, "ProjectR.EnemyAI.MoveSpeed.DefaultCachedOnPossess", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectREnemyAIMoveSpeedCacheTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyAITests;
+	FFixture F(true, 517.f);
+	TestEqual(TEXT("Possession caches the pawn's configured speed without a tree"), F.Controller->GetDefaultMoveSpeed(), 517.f);
+	TestEqual(TEXT("Possession leaves the movement speed unchanged"), F.Enemy->GetCharacterMovement()->MaxWalkSpeed, 517.f);
+	F.Controller->UnPossess();
+	F.Enemy->GetCharacterMovement()->MaxWalkSpeed = 425.f;
+	F.Controller->Possess(F.Enemy);
+	TestEqual(TEXT("A new possession refreshes the cached default"), F.Controller->GetDefaultMoveSpeed(), 425.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectREnemyAIMoveSpeedApplyTest, "ProjectR.EnemyAI.MoveSpeed.NonZeroApplies", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectREnemyAIMoveSpeedApplyTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyAITests;
+	FFixture F(true, 517.f);
+	F.Data->RoamSpeed = 300.f;
+	F.Data->ChaseSpeed = 400.f;
+	F.Controller->ApplyMoveSpeed(F.Data->RoamSpeed);
+	TestEqual(TEXT("Roam speed applies"), F.Enemy->GetCharacterMovement()->MaxWalkSpeed, 300.f);
+	F.Controller->ApplyMoveSpeed(F.Data->ChaseSpeed);
+	TestEqual(TEXT("Chase speed applies"), F.Enemy->GetCharacterMovement()->MaxWalkSpeed, 400.f);
+	TestEqual(TEXT("Overrides preserve the cached default"), F.Controller->GetDefaultMoveSpeed(), 517.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectREnemyAIMoveSpeedRestoreTest, "ProjectR.EnemyAI.MoveSpeed.ZeroRestoresDefault", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectREnemyAIMoveSpeedRestoreTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyAITests;
+	FFixture F(true, 517.f);
+	F.Controller->ApplyMoveSpeed(300.f);
+	TestEqual(TEXT("Non-zero override applied before restore"), F.Enemy->GetCharacterMovement()->MaxWalkSpeed, 300.f);
+	F.Controller->ApplyMoveSpeed(0.f);
+	TestEqual(TEXT("Zero restores the original pawn speed"), F.Enemy->GetCharacterMovement()->MaxWalkSpeed, 517.f);
+	F.Controller->ApplyMoveSpeed(400.f);
+	F.Controller->ApplyMoveSpeed(-1.f);
+	TestEqual(TEXT("Negative requests also restore the default"), F.Enemy->GetCharacterMovement()->MaxWalkSpeed, 517.f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectREnemyAIMoveSpeedDummyTest, "ProjectR.EnemyAI.MoveSpeed.DummyKeepsDefault", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectREnemyAIMoveSpeedDummyTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyAITests;
+	FFixture F(true, 517.f);
+	TestEqual(TEXT("Untouched roam speed defaults to zero"), F.Data->RoamSpeed, 0.f);
+	TestEqual(TEXT("Untouched chase speed defaults to zero"), F.Data->ChaseSpeed, 0.f);
+	F.Controller->ApplyMoveSpeed(F.Data->RoamSpeed);
+	TestEqual(TEXT("Dummy roam speed keeps the pawn default"), F.Enemy->GetCharacterMovement()->MaxWalkSpeed, 517.f);
+	F.Controller->ApplyMoveSpeed(F.Data->ChaseSpeed);
+	TestEqual(TEXT("Dummy combat speed keeps the pawn default"), F.Enemy->GetCharacterMovement()->MaxWalkSpeed, 517.f);
+	FVector Point;
+	TestFalse(TEXT("Dummy still cannot roam"), F.Controller->FindRoamPoint(Point));
+	TestFalse(TEXT("Dummy still cannot attack"), F.Controller->TryActivateAttack());
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectREnemyAIMoveSpeedNoMovementTest, "ProjectR.EnemyAI.MoveSpeed.NoCharacterMovement", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectREnemyAIMoveSpeedNoMovementTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyAITests;
+	FFixture F(true, 517.f);
+	F.Controller->UnPossess();
+	F.Controller->ApplyMoveSpeed(300.f);
+	APawn* Pawn = F.TestWorld.Get().SpawnActor<APawn>();
+	if (!TestNotNull(TEXT("Non-character pawn spawned"), Pawn)) { return false; }
+	F.Controller->Possess(Pawn);
+	TestEqual(TEXT("Pawn without character movement has no cached speed"), F.Controller->GetDefaultMoveSpeed(), 0.f);
+	F.Controller->ApplyMoveSpeed(400.f);
+	F.Controller->ApplyMoveSpeed(0.f);
+	TestEqual(TEXT("Unsupported pawn requests leave cached speed unchanged"), F.Controller->GetDefaultMoveSpeed(), 0.f);
 	return true;
 }
 #endif

@@ -20,12 +20,14 @@ public:
 	void UpdateTarget();
 	bool FindRoamPoint(FVector& Out) const;
 	bool TryActivateAttack();
+	void ApplyMoveSpeed(float RequestedSpeed);
 
 	AActor* GetTarget() const { return Target.Get(); }
 	float GetTargetDistance() const { return TargetDistance; }
 	bool HasTarget() const { return Target.IsValid(); }
 	bool IsInAttackRange() const { return bInAttackRange; }
 	const FVector& GetHomeLocation() const { return HomeLocation; }
+	float GetDefaultMoveSpeed() const { return DefaultMoveSpeed; }
 	const UProjectREnemyData* GetEnemyData() const;
 
 protected:
@@ -51,6 +53,7 @@ private:
 	FDelegateHandle DeadTagHandle;
 	FVector HomeLocation = FVector::ZeroVector;
 	float TargetDistance = 0.f;
+	float DefaultMoveSpeed = 0.f;
 	bool bInAttackRange = false;
 	bool bStoppedForDeath = false;
 };
