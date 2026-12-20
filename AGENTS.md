@@ -6,7 +6,7 @@
 > Rules created by the developer carry a date: `(User Decision: YYYY-MM-DD)`.
 > Tool behavior verified on this machine carries `(verified YYYY-MM-DD, <tool> <version>)`.
 
-Status: v0.6 (2026-12-19). Sections marked `TBD` are intentionally empty until decided.
+Status: v0.7 (2026-12-20). Sections marked `TBD` are intentionally empty until decided.
 Sections are tagged **[Common]** (everyone) or **[Codex only]** (the implementer sub-agent).
 
 ---
@@ -26,6 +26,7 @@ Sections are tagged **[Common]** (everyone) or **[Codex only]** (the implementer
 | `Docs/Tasks/` | Delegation task files (temporary) | **No** | **No** |
 | `Tools/` | Developer automation (`submit.ps1`, `backup.ps1`, `build.ps1`) | Yes | Yes |
 | `Content/` | Assets (`.uasset`, `.umap`) | Yes | **No** |
+| `SourceAssets/` | Original files of downloaded packs that are imported by hand, with their license (User Decision: 2026-12-20) | Yes | **No** |
 | `Directory.Build.props` | MSBuild override for Visual Studio builds: `UseEnv=true` skips the SetEnv step that fails on the long generated IncludePath. Applies to real builds only; design-time (IntelliSense) builds are excluded so they keep the include paths (User Decision: 2026-12-06) | Yes | **No** |
 | Root harness files | `AGENTS.md`, `CLAUDE.md`, `.mcp.json`, `.editorconfig`, `.claude/settings.json`, `.claude/hooks/`, `.codex/config.toml` | Yes | Yes |
 | Local-only files | `CLAUDE.local.md`, `.claude/settings.local.json` | **No** | **No** |

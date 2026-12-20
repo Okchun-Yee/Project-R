@@ -11,6 +11,8 @@
 #include "Engine/HitResult.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 #include "ProjectRCharacterBase.h"
 
 const FProjectRHitFeedbackRow* UProjectRGameplayAbility::FindHitFeedback(FName& OutRowName)
@@ -51,11 +53,16 @@ void UProjectRGameplayAbility::PlayHitFeedback(TConstArrayView<FHitResult> Damag
 	if (!Row) { return; }
 	const AActor* Avatar = GetAvatarActorFromActorInfo();
 	int32 TargetCount = 0;
+	FVector SoundLocation = FVector::ZeroVector;
 	for (const FHitResult& Hit : DamagedHits)
 	{
 		AProjectRCharacterBase* Target = Cast<AProjectRCharacterBase>(Hit.GetActor());
 		if (IsValid(Target))
 		{
+			if (TargetCount == 0)
+			{
+				SoundLocation = Target->GetActorLocation();
+			}
 			Target->ReceiveHitFeedback(*Row, Avatar, Hit);
 			++TargetCount;
 		}
@@ -68,7 +75,12 @@ void UProjectRGameplayAbility::PlayHitFeedback(TConstArrayView<FHitResult> Damag
 			bStartedAttackerHitStop = true;
 		}
 	}
-	// Per-attack hit sound will be added here.
+	if (TargetCount > 0 && Row->HitSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, Row->HitSound.Get(), SoundLocation);
+		UE_LOG(LogProjectRFeedback, Verbose, TEXT("Hit sound on %s: sound %s, location %s"),
+			*GetNameSafe(Avatar), *GetNameSafe(Row->HitSound.Get()), *SoundLocation.ToString());
+	}
 	UE_LOG(LogProjectRFeedback, Log, TEXT("%s hit feedback: grade %s, targets %d"), *GetNameSafe(Avatar), *Grade.ToString(), TargetCount);
 }
 

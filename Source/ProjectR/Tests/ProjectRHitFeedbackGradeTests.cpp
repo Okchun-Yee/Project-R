@@ -21,6 +21,7 @@
 #include "Misc/Paths.h"
 #include "NiagaraSystem.h"
 #include "ProjectRGameplayTags.h"
+#include "Sound/SoundCue.h"
 #include "Tests/Support/ProjectRTestCharacter.h"
 #include "Tests/Support/ProjectRTestEnemy.h"
 #include "Tests/Support/ProjectRTestWorld.h"
@@ -147,7 +148,7 @@ void CheckRow(FAutomationTestBase& Test, const FProjectRHitFeedbackRow& Actual, 
 	Test.TestEqual(TEXT("Flash time"), Actual.FlashTime, Expected.FlashTime);
 	Test.TestEqual(TEXT("Flash color"), Actual.FlashColor, Expected.FlashColor);
 	Test.TestEqual(TEXT("Spark scale"), Actual.SparkScale, Expected.SparkScale);
-	Test.TestNull(TEXT("Silent"), Actual.HitSound.Get());
+	Test.TestTrue(TEXT("Hit sound matches row"), Actual.HitSound == Expected.HitSound);
 	Test.TestTrue(TEXT("Spark system matches row"), Actual.SparkVfx == Expected.SparkVfx);
 }
 }
@@ -412,6 +413,16 @@ bool FProjectRHitFeedbackCsvTest::RunTest(const FString& Parameters)
 		if (TestNotNull(*Names[Index].ToString(), Row))
 		{
 			FProjectRHitFeedbackRow Expected = Rows[Index];
+			if (Names[Index] == ProjectRHitFeedback::Light)
+			{
+				Expected.HitSound = LoadObject<USoundCue>(nullptr, TEXT("/Game/ProjectR/Sounds/Combat/Cues/SC_Hit_Light.SC_Hit_Light"));
+				TestNotNull(TEXT("Required light hit cue loads"), Expected.HitSound.Get());
+			}
+			else if (Names[Index] == ProjectRHitFeedback::EnemyLight)
+			{
+				Expected.HitSound = LoadObject<USoundCue>(nullptr, TEXT("/Game/ProjectR/Sounds/Combat/Cues/SC_PlayerHit_Light.SC_PlayerHit_Light"));
+				TestNotNull(TEXT("Required player hit cue loads"), Expected.HitSound.Get());
+			}
 			Expected.SparkVfx = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/ProjectR/Vfx/NS_HitSpark.NS_HitSpark"));
 			TestNotNull(TEXT("Required spark asset loads"), Expected.SparkVfx.Get());
 			CheckRow(*this, *Row, Expected);
