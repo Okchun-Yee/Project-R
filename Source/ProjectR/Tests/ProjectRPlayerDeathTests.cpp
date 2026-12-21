@@ -6,7 +6,7 @@
 #include "AbilitySystem/Abilities/ProjectRAbility_BasicAttack.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_Dodge.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_HitReact.h"
-#include "AbilitySystem/Abilities/ProjectRAbility_SkillTest.h"
+#include "Tests/Support/ProjectRTestSkills.h"
 #include "AbilitySystem/Effects/ProjectRGameplayEffect_Damage.h"
 #include "AbilitySystem/ProjectRAbilitySet.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"

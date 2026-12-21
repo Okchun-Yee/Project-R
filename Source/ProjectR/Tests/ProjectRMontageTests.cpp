@@ -6,7 +6,7 @@
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_BasicAttack.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_Dodge.h"
-#include "AbilitySystem/Abilities/ProjectRAbility_SkillTest.h"
+#include "Tests/Support/ProjectRTestSkills.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/ProjectRAnimNotifyState_HitWindow.h"
 #include "Components/SkeletalMeshComponent.h"

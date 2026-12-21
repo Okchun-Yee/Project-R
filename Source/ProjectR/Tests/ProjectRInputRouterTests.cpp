@@ -8,7 +8,7 @@
 #include "AbilitySystem/ProjectRActionStateViewComponent.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_BasicAttack.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_Dodge.h"
-#include "AbilitySystem/Abilities/ProjectRAbility_SkillTest.h"
+#include "Tests/Support/ProjectRTestSkills.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "AIController.h"
 #include "Engine/World.h"

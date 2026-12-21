@@ -5,7 +5,7 @@
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_BasicAttack.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_Dodge.h"
-#include "AbilitySystem/Abilities/ProjectRAbility_SkillTest.h"
+#include "Tests/Support/ProjectRTestSkills.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
