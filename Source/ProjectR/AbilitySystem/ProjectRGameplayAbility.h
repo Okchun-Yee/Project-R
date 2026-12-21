@@ -25,6 +25,17 @@ public:
 	virtual void ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo) const override;
 
 protected:
+	// Requires valid source and target teams, both set and different.
+	bool IsHostile(const AActor* Target) const;
+	// Reports the target ability system's dead tag; false without an ability system.
+	bool IsDead(AActor* Target) const;
+	// Changes avatar yaw only; an overlapping point leaves its rotation unchanged.
+	void FacePoint(const FVector& Point);
+	// Reads the first location target datum; failure leaves OutLocation unchanged.
+	static bool GetEventLocation(const FGameplayEventData& Payload, FVector& OutLocation);
+	// Damages each eligible actor once using one lazy spec, then sends successful character hits to feedback.
+	void ApplyDamageToHits(TConstArrayView<FHitResult> Hits, float DamageAmount);
+
 	UPROPERTY(EditDefaultsOnly, Category="Feedback", meta=(RowType="/Script/ProjectR.ProjectRHitFeedbackRow"))
 	FDataTableRowHandle HitFeedback;
 

@@ -42,9 +42,6 @@ protected:
 	float SwingDuration = 0.5f;
 
 private:
-	bool IsHostile(const AActor* Target) const;
-	bool IsDead(AActor* Target) const;
-	void FacePoint(const FVector& Point);
 	void StartSwing();
 	void CheckApproach();
 	void StopApproach(const TCHAR* Reason);

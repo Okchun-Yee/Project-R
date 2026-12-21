@@ -1,18 +1,14 @@
 #include "AbilitySystem/Abilities/ProjectRAbility_BasicAttack.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
-#include "Abilities/GameplayAbilityTargetTypes.h"
 #include "Blueprint/AIBlueprintHelperLibrary.h"
-#include "AbilitySystemGlobals.h"
-#include "AbilitySystem/Effects/ProjectRGameplayEffect_Damage.h"
 #include "DrawDebugHelpers.h"
+#include "Engine/HitResult.h"
 #include "Engine/World.h"
-#include "GenericTeamAgentInterface.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
 #include "TimerManager.h"
 #include "ProjectRGameplayTags.h"
-#include "ProjectRCharacterBase.h"
 
 using namespace ProjectRGameplayTags;
 
@@ -67,49 +63,13 @@ void UProjectRAbility_BasicAttack::ActivateAbility(const FGameplayAbilitySpecHan
 	}
 	else
 	{
-		for (int32 Index = 0; Index < Payload.TargetData.Num(); ++Index)
+		FVector Location;
+		if (GetEventLocation(Payload, Location))
 		{
-			const FGameplayAbilityTargetData* Data = Payload.TargetData.Get(Index);
-			if (Data && Data->GetScriptStruct()->IsChildOf(FGameplayAbilityTargetData_LocationInfo::StaticStruct()))
-			{
-				const auto* Location = static_cast<const FGameplayAbilityTargetData_LocationInfo*>(Data);
-				FacePoint(Location->TargetLocation.GetTargetingTransform().GetLocation());
-				break;
-			}
+			FacePoint(Location);
 		}
 	}
 	StartSwing();
-}
-
-bool UProjectRAbility_BasicAttack::IsHostile(const AActor* Target) const
-{
-	if (!IsValid(Target)) { return false; }
-	const IGenericTeamAgentInterface* SourceTeam = Cast<IGenericTeamAgentInterface>(GetAvatarActorFromActorInfo());
-	const IGenericTeamAgentInterface* TargetTeam = Cast<IGenericTeamAgentInterface>(Target);
-	return SourceTeam && TargetTeam && SourceTeam->GetGenericTeamId() != FGenericTeamId::NoTeam
-		&& TargetTeam->GetGenericTeamId() != FGenericTeamId::NoTeam
-		&& SourceTeam->GetGenericTeamId() != TargetTeam->GetGenericTeamId();
-}
-
-bool UProjectRAbility_BasicAttack::IsDead(AActor* Target) const
-{
-	const UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
-	return TargetASC && TargetASC->HasMatchingGameplayTag(State_Dead);
-}
-
-void UProjectRAbility_BasicAttack::FacePoint(const FVector& Point)
-{
-	if (AActor* Avatar = GetAvatarActorFromActorInfo())
-	{
-		FVector Offset = Point - Avatar->GetActorLocation();
-		Offset.Z = 0.f;
-		if (!Offset.IsNearlyZero())
-		{
-			FRotator Facing = Avatar->GetActorRotation();
-			Facing.Yaw = Offset.Rotation().Yaw;
-			Avatar->SetActorRotation(Facing);
-		}
-	}
 }
 
 void UProjectRAbility_BasicAttack::StartSwing()
@@ -200,52 +160,7 @@ void UProjectRAbility_BasicAttack::OnHitWindowBegin()
 	}
 #endif
 
-	// A multi sweep reports components, so two colliders on one actor can yield two hits.
-	TSet<AActor*> HitActors;
-	TArray<FHitResult> DamagedHits;
-	FGameplayEffectSpecHandle DamageSpec;
-	for (const FHitResult& Hit : Hits)
-	{
-		AActor* Target = Hit.GetActor();
-		if (!IsValid(Target) || HitActors.Contains(Target))
-		{
-			continue;
-		}
-		HitActors.Add(Target);
-		if (!IsHostile(Target) || IsDead(Target))
-		{
-			continue;
-		}
-		UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
-		if (!TargetASC)
-		{
-			continue;
-		}
-		// Reuse one source-context spec across targets; target requirements stay in the GE.
-		if (!DamageSpec.IsValid())
-		{
-			DamageSpec = MakeOutgoingGameplayEffectSpec(UProjectRGameplayEffect_Damage::StaticClass(), GetAbilityLevel());
-			if (!DamageSpec.IsValid())
-			{
-				break;
-			}
-			DamageSpec.Data->SetSetByCallerMagnitude(SetByCaller_Damage, Damage);
-		}
-		// An instant effect blocked by the GE's target tag requirements returns a handle that was not applied.
-		const FActiveGameplayEffectHandle Applied = GetAbilitySystemComponentFromActorInfo()->ApplyGameplayEffectSpecToTarget(*DamageSpec.Data.Get(), TargetASC);
-		if (Applied.WasSuccessfullyApplied())
-		{
-			if (Cast<AProjectRCharacterBase>(Target))
-			{
-				DamagedHits.Add(Hit);
-			}
-		}
-		const FString Result = Applied.WasSuccessfullyApplied() ? FString(TEXT("applied"))
-			: FString::Printf(TEXT("ignored (%s)"), TargetASC->HasMatchingGameplayTag(State_Dodge) ? TEXT("Dodge")
-				: TargetASC->HasMatchingGameplayTag(Status_Invincible) ? TEXT("Invincible") : TEXT("other"));
-		UE_LOG(LogProjectRAbility, Log, TEXT("%s hit %s: damage %g %s"), *Avatar->GetName(), *Target->GetName(), Damage, *Result);
-	}
-	PlayHitFeedback(DamagedHits);
+	ApplyDamageToHits(Hits, Damage);
 }
 
 void UProjectRAbility_BasicAttack::ResetRuntimeState()
