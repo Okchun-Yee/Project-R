@@ -195,10 +195,15 @@ UProjectRGameplayAbility::UProjectRGameplayAbility()
 	// but cooldown tags are added per spec in ApplyCooldown.
 }
 
+float UProjectRGameplayAbility::GetCooldownDuration() const
+{
+	return CooldownDuration;
+}
+
 const FGameplayTagContainer* UProjectRGameplayAbility::GetCooldownTags() const
 {
 	CooldownTags.Reset();
-	if (CooldownDuration > 0.f && CooldownTag.IsValid())
+	if (GetCooldownDuration() > 0.f && CooldownTag.IsValid())
 	{
 		CooldownTags.AddTag(CooldownTag);
 	}
@@ -207,12 +212,12 @@ const FGameplayTagContainer* UProjectRGameplayAbility::GetCooldownTags() const
 
 bool UProjectRGameplayAbility::CheckCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, FGameplayTagContainer* OptionalRelevantTags) const
 {
-	return CooldownDuration <= 0.f || !CooldownTag.IsValid() || Super::CheckCooldown(Handle, ActorInfo, OptionalRelevantTags);
+	return GetCooldownDuration() <= 0.f || !CooldownTag.IsValid() || Super::CheckCooldown(Handle, ActorInfo, OptionalRelevantTags);
 }
 
 void UProjectRGameplayAbility::ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo) const
 {
-	if (CooldownDuration <= 0.f || !CooldownTag.IsValid())
+	if (GetCooldownDuration() <= 0.f || !CooldownTag.IsValid())
 	{
 		return;
 	}
@@ -220,7 +225,7 @@ void UProjectRGameplayAbility::ApplyCooldown(const FGameplayAbilitySpecHandle Ha
 	if (Spec.IsValid())
 	{
 		// SetByCaller lets one effect use each ability's configured duration.
-		Spec.Data->SetSetByCallerMagnitude(ProjectRGameplayTags::SetByCaller_Cooldown, CooldownDuration);
+		Spec.Data->SetSetByCallerMagnitude(ProjectRGameplayTags::SetByCaller_Cooldown, GetCooldownDuration());
 		// Grant the ability-specific blocking tag for this spec's lifetime only.
 		Spec.Data->DynamicGrantedTags.AddTag(CooldownTag);
 		ApplyGameplayEffectSpecToOwner(Handle, ActorInfo, ActivationInfo, Spec);

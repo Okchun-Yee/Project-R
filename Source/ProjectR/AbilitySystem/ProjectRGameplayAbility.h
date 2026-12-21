@@ -42,6 +42,8 @@ protected:
 	const FProjectRHitFeedbackRow* FindHitFeedback(FName& OutRowName);
 	void PlayHitFeedback(TConstArrayView<FHitResult> DamagedHits);
 
+	virtual float GetCooldownDuration() const;
+
 	UPROPERTY(EditDefaultsOnly, Category="Cooldown", meta=(ClampMin="0"))
 	float CooldownDuration = 0.f;
 	UPROPERTY(EditDefaultsOnly, Category="Cooldown")

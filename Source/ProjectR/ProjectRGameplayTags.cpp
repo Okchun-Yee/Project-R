@@ -12,6 +12,10 @@ namespace ProjectRGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_SuperArmor, "Status.SuperArmor", "Damage applies without hit stun.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_Invincible, "Status.Invincible", "Rejects incoming damage.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Dodge, "Cooldown.Dodge", "Blocks dodge during its cooldown.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Skill_Q, "Cooldown.Skill.Q", "Blocks skill Q during its cooldown.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Skill_W, "Cooldown.Skill.W", "Blocks skill W during its cooldown.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Skill_E, "Cooldown.Skill.E", "Blocks skill E during its cooldown.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Skill_R, "Cooldown.Skill.R", "Blocks skill R during its cooldown.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Cooldown, "SetByCaller.Cooldown", "Cooldown duration supplied by the ability.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Damage, "SetByCaller.Damage", "Damage amount supplied by the effect spec.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(State_Dead, "State.Dead", "Dead character; blocks abilities and damage.");
