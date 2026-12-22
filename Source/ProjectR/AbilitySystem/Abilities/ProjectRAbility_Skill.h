@@ -19,6 +19,14 @@ public:
 	bool WasCommittedThisActivation() const { return bCommitted; }
 
 protected:
+	void ConfirmCast(const FGameplayEventData* Payload);
+	virtual void OnCastConfirmed() {}
+	// Separate from confirmation so fixed-duration skills can own their animation lifetime.
+	virtual void StartCastActionPhase();
+
+	UPROPERTY(EditDefaultsOnly, Category="Skill")
+	bool bCastOnActivate = false;
+
 	void ApplyOnHitEffects(TConstArrayView<AActor*> DamagedActors);
 	float GetTrailScale() const { return ActiveTrailScale; }
 	virtual void OnHitWindowBegin() override;

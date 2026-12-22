@@ -1,6 +1,7 @@
 #include "AbilitySystem/ProjectRAbilitySet.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
 #include "AbilitySystem/ProjectRGameplayAbility.h"
+#include "GameplayEffect.h"
 #include "ProjectRGameplayTags.h"
 
 int32 UProjectRAbilitySet::GiveToAbilitySystem(UProjectRAbilitySystemComponent& ASC, TArray<FGameplayAbilitySpecHandle>* OutHandles) const
@@ -40,6 +41,15 @@ int32 UProjectRAbilitySet::GiveToAbilitySystem(UProjectRAbilitySystemComponent& 
 			++Granted;
 			if (OutHandles) { OutHandles->Add(Handle); }
 		}
+	}
+	for (const TSubclassOf<UGameplayEffect>& Effect : Effects)
+	{
+		if (!Effect)
+		{
+			UE_LOG(LogProjectRAbility, Warning, TEXT("Ability set effect entry missing class"));
+			continue;
+		}
+		ASC.ApplyGameplayEffectToSelf(Effect.GetDefaultObject(), 1.f, ASC.MakeEffectContext());
 	}
 	return Granted;
 }

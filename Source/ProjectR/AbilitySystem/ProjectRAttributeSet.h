@@ -21,6 +21,8 @@ class PROJECTR_API UProjectRAttributeSet : public UAttributeSet
 	GENERATED_BODY()
 
 public:
+	UProjectRAttributeSet();
+
 	UPROPERTY(VisibleAnywhere, Category="Attributes")
 	FGameplayAttributeData Health;
 	PROJECTR_ATTRIBUTE_ACCESSORS(UProjectRAttributeSet, Health)
@@ -28,6 +30,10 @@ public:
 	UPROPERTY(VisibleAnywhere, Category="Attributes")
 	FGameplayAttributeData MaxHealth;
 	PROJECTR_ATTRIBUTE_ACCESSORS(UProjectRAttributeSet, MaxHealth)
+
+	UPROPERTY(VisibleAnywhere, Category="Attributes")
+	FGameplayAttributeData FrontDamageTaken;
+	PROJECTR_ATTRIBUTE_ACCESSORS(UProjectRAttributeSet, FrontDamageTaken)
 
 	// Transient damage input, consumed and cleared after each effect executes.
 	UPROPERTY()

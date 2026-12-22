@@ -7,6 +7,7 @@
 
 class UProjectRGameplayAbility;
 class UProjectRAbilitySystemComponent;
+class UGameplayEffect;
 
 USTRUCT(BlueprintType)
 struct PROJECTR_API FProjectRAbilitySetEntry
@@ -27,6 +28,9 @@ class PROJECTR_API UProjectRAbilitySet : public UPrimaryDataAsset
 public:
 	UPROPERTY(EditDefaultsOnly)
 	TArray<FProjectRAbilitySetEntry> Abilities;
+
+	UPROPERTY(EditDefaultsOnly)
+	TArray<TSubclassOf<UGameplayEffect>> Effects;
 
 	int32 GiveToAbilitySystem(UProjectRAbilitySystemComponent& ASC, TArray<FGameplayAbilitySpecHandle>* OutHandles = nullptr) const;
 };

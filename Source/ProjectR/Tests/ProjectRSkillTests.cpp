@@ -421,7 +421,9 @@ bool FProjectRSkillCsvTest::RunTest(const FString& Parameters)
 	const TArray<FString> Problems = Table->CreateTableFromCSVString(Csv);
 	for (const FString& Problem : Problems) { AddError(Problem); }
 	TestEqual(TEXT("Import without problems"), Problems.Num(), 0);
-	TestEqual(TEXT("One skill"), Table->GetRowNames().Num(), 1);
+	TestEqual(TEXT("Exactly two skills"), Table->GetRowNames().Num(), 2);
+	TestTrue(TEXT("Knight E row exists"), Table->GetRowNames().Contains(FName(TEXT("Knight_E"))));
+	TestTrue(TEXT("Knight W row exists"), Table->GetRowNames().Contains(FName(TEXT("Knight_W"))));
 	const FProjectRSkillRow* Row = Table->FindRow<FProjectRSkillRow>(TEXT("Knight_E"), TEXT("Test"), false);
 	if (!TestNotNull(TEXT("Knight E imported"), Row)) { return false; }
 	// Check validity, not exact numbers: tuning the CSV must not break this test.

@@ -25,6 +25,11 @@ UProjectRAbility_Skill::UProjectRAbility_Skill()
 void UProjectRAbility_Skill::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
 {
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
+	if (bCastOnActivate)
+	{
+		ConfirmCast(nullptr);
+		return;
+	}
 	bAiming = true;
 	AddDirectTag(State_Aiming);
 	UAbilityTask_WaitGameplayEvent* Confirm = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, Event_Input_Confirm, nullptr, false, true);
@@ -53,6 +58,11 @@ void UProjectRAbility_Skill::OnConfirm(FGameplayEventData Payload)
 		UE_LOG(LogProjectRAbility, Log, TEXT("Confirm ignored while casting %s"), *GetClass()->GetName());
 		return;
 	}
+	ConfirmCast(&Payload);
+}
+
+void UProjectRAbility_Skill::ConfirmCast(const FGameplayEventData* Payload)
+{
 	// Commit and hit windows must share the values at the confirmation click.
 	ActiveValues = GetCurrentFinalValues();
 	ActiveOnHitEffects.Reset();
@@ -81,10 +91,19 @@ void UProjectRAbility_Skill::OnConfirm(FGameplayEventData Payload)
 	RemoveDirectTag(State_Aiming);
 	AddDirectTag(Block_Move);
 	FVector Location;
-	if (GetEventLocation(Payload, Location))
+	if (Payload && GetEventLocation(*Payload, Location))
 	{
 		FacePoint(Location);
 	}
+	OnCastConfirmed();
+	if (IsActive())
+	{
+		StartCastActionPhase();
+	}
+}
+
+void UProjectRAbility_Skill::StartCastActionPhase()
+{
 	StartActionPhase(Montage, MontagePlayRate, CastDuration);
 }
 
