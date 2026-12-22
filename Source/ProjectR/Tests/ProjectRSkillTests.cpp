@@ -339,27 +339,32 @@ bool FProjectRSkillSnapshotTest::RunTest(const FString& Parameters)
 {
 	using namespace ProjectRSkillTests;
 	FFixture F;
-	F.Row().Cooldown = 2.f;
 	AProjectREnemy& Near = F.SpawnEnemy(FVector(150.f, 0.f, 0.f));
 	AProjectREnemy& Far = F.SpawnEnemy(FVector(0.f, 400.f, 0.f));
-	if (!TestTrue(TEXT("Aim captures original row"), F.Aim())) { return false; }
+	if (!TestTrue(TEXT("Start aiming"), F.Aim())) { return false; }
 	F.Row().Damage = 7.f;
-	F.Row().Cooldown = 0.f;
+	F.Row().Cooldown = 2.f;
 	F.Row().Range = 300.f;
 	F.Row().SizeScale = 2.f;
 	F.Row().Angle = 200.f;
 	F.Confirm();
+	F.Row().Damage = 1.f;
+	F.Row().Cooldown = 0.f;
+	F.Row().Range = 10.f;
+	F.Row().SizeScale = 1.f;
+	F.Row().Angle = 1.f;
 	F.BeginWindow();
-	TestEqual(TEXT("Running damage captured"), FFixture::Health(Near), 80.f);
-	TestEqual(TEXT("Running geometry captured"), FFixture::Health(Far), 100.f);
-	TestTrue(TEXT("Running cooldown captured"), F.ASC.HasMatchingGameplayTag(Cooldown_Skill_E));
+	TestEqual(TEXT("Damage uses row at confirmation"), FFixture::Health(Near), 93.f);
+	TestEqual(TEXT("Area uses row at confirmation"), FFixture::Health(Far), 93.f);
+	TestTrue(TEXT("Confirmed cooldown survives row edit"), F.ASC.HasMatchingGameplayTag(Cooldown_Skill_E));
 	F.ASC.CancelAllAbilities();
-	// The current zero duration must win over an inactive instance's old snapshot.
+	// A zero current duration must win over the inactive instance's old snapshot.
+	TestTrue(TEXT("Inactive cooldown query reads current row"), F.Ability->GetCooldownTags()->IsEmpty());
 	TestTrue(TEXT("Pre-activation check reads current row"), F.Aim());
 	F.Confirm();
 	F.BeginWindow();
-	TestEqual(TEXT("Next activation reads new damage"), FFixture::Health(Near), 73.f);
-	TestEqual(TEXT("Next activation reads new geometry"), FFixture::Health(Far), 93.f);
+	TestEqual(TEXT("Next cast reads current area"), FFixture::Health(Near), 93.f);
+	TestEqual(TEXT("Next cast excludes far target"), FFixture::Health(Far), 93.f);
 	return true;
 }
 

@@ -53,13 +53,14 @@ float AProjectREnemy::GetInitialMaxHealth() const
 	return Super::GetInitialMaxHealth();
 }
 
-void AProjectREnemy::HandleDamaged(float Damage)
+void AProjectREnemy::HandleDamaged(float Damage, bool bExtraDamage)
 {
 	if (IsDead()) { return; }
 	HealthBarComponent->SetVisibility(true);
+	if (bExtraDamage) { return; }
 	if (HasHitReactAbility())
 	{
-		Super::HandleDamaged(Damage);
+		Super::HandleDamaged(Damage, bExtraDamage);
 		return;
 	}
 	if (EnemyData && EnemyData->HitReactMontage)

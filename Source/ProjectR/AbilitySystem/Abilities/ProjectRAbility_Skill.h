@@ -3,7 +3,11 @@
 #include "CoreMinimal.h"
 #include "AbilitySystem/ProjectRGameplayAbility.h"
 #include "AbilitySystem/ProjectRSkillData.h"
+#include "AbilitySystem/ProjectRSkillModifierComponent.h"
 #include "ProjectRAbility_Skill.generated.h"
+
+class UNiagaraSystem;
+class UNiagaraComponent;
 
 UCLASS(Abstract)
 class PROJECTR_API UProjectRAbility_Skill : public UProjectRGameplayAbility
@@ -15,6 +19,24 @@ public:
 	bool WasCommittedThisActivation() const { return bCommitted; }
 
 protected:
+	void ApplyOnHitEffects(TConstArrayView<AActor*> DamagedActors);
+	float GetTrailScale() const { return ActiveTrailScale; }
+	virtual void OnHitWindowBegin() override;
+	virtual void OnHitWindowEnd() override;
+	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
+
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	TObjectPtr<UNiagaraSystem> TrailVfx;
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	FName TrailSocket = TEXT("WeaponSocket_R");
+	// Offsets are relative to TrailSocket (socket space), like the montage notify offsets.
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	FVector TrailLocationOffset = FVector::ZeroVector;
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	FRotator TrailRotationOffset = FRotator::ZeroRotator;
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	FName TrailScaleParameter = TEXT("SkillScale");
+
 	virtual float GetCooldownDuration() const override;
 	const FProjectRSkillRow* GetActiveValues() const { return ActiveValues.IsSet() ? &ActiveValues.GetValue() : nullptr; }
 
@@ -35,7 +57,16 @@ protected:
 
 private:
 	const FProjectRSkillRow* FindSkillRow() const;
+	TOptional<FProjectRSkillRow> GetCurrentFinalValues() const;
+	// Stops only the trail; unlike OnHitWindowEnd it runs no subclass hit-window logic.
+	void StopTrail();
 	TOptional<FProjectRSkillRow> ActiveValues;
+	UPROPERTY(Transient)
+	TArray<FProjectRSkillOnHitEffect> ActiveOnHitEffects;
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraComponent> ActiveTrail;
+	float ActiveTrailScale = 1.f;
+	bool bTrailSocketWarningLogged = false;
 	mutable bool bSkillRowWarningLogged = false;
 
 	UFUNCTION()

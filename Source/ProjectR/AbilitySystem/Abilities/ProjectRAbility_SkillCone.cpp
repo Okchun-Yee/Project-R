@@ -6,6 +6,7 @@
 
 void UProjectRAbility_SkillCone::OnHitWindowBegin()
 {
+	Super::OnHitWindowBegin();
 	const FProjectRSkillRow* Values = GetActiveValues();
 	if (!Values) { return; }
 	const float Reach = Values->Range * Values->SizeScale;
@@ -54,5 +55,6 @@ void UProjectRAbility_SkillCone::OnHitWindowBegin()
 	}
 #endif
 
-	ApplyDamageToHits(Hits, Values->Damage);
+	const TArray<AActor*> DamagedActors = ApplyDamageToHits(Hits, Values->Damage);
+	ApplyOnHitEffects(DamagedActors);
 }

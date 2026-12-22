@@ -67,12 +67,13 @@ bool UProjectRGameplayAbility::GetEventLocation(const FGameplayEventData& Payloa
 	return false;
 }
 
-void UProjectRGameplayAbility::ApplyDamageToHits(TConstArrayView<FHitResult> Hits, float DamageAmount)
+TArray<AActor*> UProjectRGameplayAbility::ApplyDamageToHits(TConstArrayView<FHitResult> Hits, float DamageAmount)
 {
 	AActor* Avatar = GetAvatarActorFromActorInfo();
 	// A multi sweep reports components, so two colliders on one actor can yield two hits.
 	TSet<AActor*> HitActors;
 	TArray<FHitResult> DamagedHits;
+	TArray<AActor*> DamagedActors;
 	FGameplayEffectSpecHandle DamageSpec;
 	for (const FHitResult& Hit : Hits)
 	{
@@ -105,6 +106,7 @@ void UProjectRGameplayAbility::ApplyDamageToHits(TConstArrayView<FHitResult> Hit
 		const FActiveGameplayEffectHandle Applied = GetAbilitySystemComponentFromActorInfo()->ApplyGameplayEffectSpecToTarget(*DamageSpec.Data.Get(), TargetASC);
 		if (Applied.WasSuccessfullyApplied())
 		{
+			DamagedActors.Add(Target);
 			if (Cast<AProjectRCharacterBase>(Target))
 			{
 				DamagedHits.Add(Hit);
@@ -116,6 +118,7 @@ void UProjectRGameplayAbility::ApplyDamageToHits(TConstArrayView<FHitResult> Hit
 		UE_LOG(LogProjectRAbility, Log, TEXT("%s hit %s: damage %g %s"), *Avatar->GetName(), *Target->GetName(), DamageAmount, *Result);
 	}
 	PlayHitFeedback(DamagedHits);
+	return DamagedActors;
 }
 
 const FProjectRHitFeedbackRow* UProjectRGameplayAbility::FindHitFeedback(FName& OutRowName)

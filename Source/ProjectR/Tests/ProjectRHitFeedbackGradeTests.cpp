@@ -195,7 +195,7 @@ bool FProjectRHitFeedbackTargetsTest::RunTest(const FString& Parameters)
 	for (AProjectRTestEnemy* Target : Targets)
 	{
 		const UProjectRAttributeSet* Attributes = Target->GetAbilitySystemComponent()->GetSetChecked<UProjectRAttributeSet>();
-		Handles.Add(const_cast<UProjectRAttributeSet*>(Attributes)->OnDamageApplied.AddLambda([&](float Damage)
+		Handles.Add(const_cast<UProjectRAttributeSet*>(Attributes)->OnDamageApplied.AddLambda([&](float Damage, bool)
 		{
 			for (const AProjectRTestEnemy* Other : Targets)
 			{
@@ -296,7 +296,7 @@ bool FProjectRHitFeedbackDestroyedTest::RunTest(const FString& Parameters)
 	{
 		AProjectRTestEnemy* Target = Targets[Index];
 		UProjectRAttributeSet* Attributes = const_cast<UProjectRAttributeSet*>(Target->GetAbilitySystemComponent()->GetSetChecked<UProjectRAttributeSet>());
-		Handles[Index] = Attributes->OnDamageApplied.AddLambda([&, Target](float Damage)
+		Handles[Index] = Attributes->OnDamageApplied.AddLambda([&, Target](float Damage, bool)
 		{
 			// Whichever target is processed second destroys the one already in the feedback list.
 			if (FirstDamaged) { FirstDamaged->Destroy(); }

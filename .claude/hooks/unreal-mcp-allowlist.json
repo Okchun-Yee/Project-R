@@ -18,6 +18,19 @@
     "FabToolset.*": [
       "SearchFab*",
       "GetFab*"
+    ],
+    "*NiagaraToolset_System": [
+      "Get*"
+    ],
+    "*NiagaraToolset_Assets": [
+      "Get*",
+      "Find*"
+    ],
+    "*NiagaraToolset_Info": [
+      "UEnum_Info"
+    ],
+    "*NiagaraToolset_Component": [
+      "Get*"
     ]
   },
   "deniedTools": [

@@ -101,7 +101,7 @@ bool FProjectRHitFeedbackDelegateTest::RunTest(const FString& Parameters)
 	float ReportedDamage = 0.f;
 	float HealthAtNotification = -1.f;
 	float IncomingAtNotification = -1.f;
-	const FDelegateHandle DamageHandle = Attributes.OnDamaged.AddLambda([&](float Amount)
+	const FDelegateHandle DamageHandle = Attributes.OnDamaged.AddLambda([&](float Amount, bool)
 	{
 		++Damaged;
 		ReportedDamage = Amount;

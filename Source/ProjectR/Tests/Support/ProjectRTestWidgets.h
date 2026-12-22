@@ -1,10 +1,22 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Fonts/SlateFontInfo.h"
+#include "AbilitySystem/Effects/ProjectRGameplayEffect_Damage.h"
 #include "UI/ProjectRHealthBarWidget.h"
 #include "UI/ProjectRHUDWidget.h"
 #include "UI/ProjectRDamageNumberWidget.h"
 #include "ProjectRTestWidgets.generated.h"
+
+// Definition-owned asset tag coverage, independent of dynamic spec tags.
+UCLASS(NotBlueprintable, Transient)
+class UProjectRTestExtraDamageEffect : public UProjectRGameplayEffect_Damage
+{
+	GENERATED_BODY()
+
+public:
+	UProjectRTestExtraDamageEffect();
+};
 
 UCLASS(NotBlueprintable, Transient)
 class UProjectRTestHealthBarWidget : public UProjectRHealthBarWidget
@@ -36,6 +48,8 @@ public:
 	int32 GetDamageNumberCount() const;
 	UProjectRDamageNumberWidget* GetDamageNumber(int32 Index) const;
 	void AdvanceDamageNumbers(float DeltaSeconds);
+	void SetTestStackOffset(const FVector2D& Offset) { StackOffset = Offset; }
+	void SetExtraStackOverlap(float Overlap) { ExtraStackOverlap = Overlap; }
 #endif
 };
 
@@ -49,6 +63,12 @@ public:
 	void CreateTestControls();
 	FString GetDisplayedText() const;
 	FLinearColor GetDisplayedColor() const;
+	void SetTestFont(const FSlateFontInfo& Font);
+	FSlateFontInfo GetDisplayedFont() const;
+	void SetExtraDamageFontScale(float Scale) { ExtraDamageFontScale = Scale; }
+	void SetExtraDamageJitterX(float Jitter) { ExtraDamageJitterX = Jitter; }
+	void UseDamageTextLayout();
+	void SetTestLayoutHeight(float Height);
 	virtual bool Initialize() override;
 #endif
 };

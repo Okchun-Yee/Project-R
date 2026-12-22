@@ -26,6 +26,6 @@ protected:
 
 	virtual void BeginPlay() override;
 	virtual float GetInitialMaxHealth() const override;
-	virtual void HandleDamaged(float Damage) override;
+	virtual void HandleDamaged(float Damage, bool bExtraDamage) override;
 	virtual void HandleDeath() override;
 };

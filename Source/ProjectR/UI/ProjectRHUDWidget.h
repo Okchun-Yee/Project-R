@@ -18,7 +18,7 @@ class PROJECTR_API UProjectRHUDWidget : public UUserWidget
 public:
 	UProjectRHUDWidget(const FObjectInitializer& ObjectInitializer);
 	void SetPlayerAbilitySystem(UAbilitySystemComponent* InAbilitySystem);
-	void ShowDamageNumber(const FVector& WorldLocation, float Damage, bool bPlayerDamaged);
+	void ShowDamageNumber(const AActor* DamagedActor, const FVector& WorldLocation, float Damage, bool bPlayerDamaged, bool bExtraDamage);
 	virtual void ReleaseSlateResources(bool bReleaseChildren) override;
 
 protected:
@@ -30,6 +30,15 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category="UI")
 	TSubclassOf<UProjectRDamageNumberWidget> DamageNumberClass;
+
+	UPROPERTY(EditDefaultsOnly, Category="UI", meta=(ClampMin="0"))
+	float StackWindow = 0.15f;
+
+	UPROPERTY(EditDefaultsOnly, Category="UI")
+	FVector2D StackOffset = FVector2D(0.f, -24.f);
+
+	UPROPERTY(EditDefaultsOnly, Category="UI", meta=(ClampMin="0"))
+	float ExtraStackOverlap = 2.f;
 
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 

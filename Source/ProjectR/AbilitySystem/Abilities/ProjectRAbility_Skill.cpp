@@ -2,6 +2,13 @@
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "ProjectRGameplayTags.h"
+#include "AbilitySystem/ProjectRSkillModifierComponent.h"
+#include "AbilitySystemGlobals.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "GameFramework/Character.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 
 using namespace ProjectRGameplayTags;
 
@@ -18,10 +25,6 @@ UProjectRAbility_Skill::UProjectRAbility_Skill()
 void UProjectRAbility_Skill::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
 {
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
-	if (const FProjectRSkillRow* Row = FindSkillRow())
-	{
-		ActiveValues = *Row;
-	}
 	bAiming = true;
 	AddDirectTag(State_Aiming);
 	UAbilityTask_WaitGameplayEvent* Confirm = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, Event_Input_Confirm, nullptr, false, true);
@@ -34,8 +37,11 @@ void UProjectRAbility_Skill::ActivateAbility(const FGameplayAbilitySpecHandle Ha
 
 void UProjectRAbility_Skill::ResetRuntimeState()
 {
+	StopTrail();
 	Super::ResetRuntimeState();
 	ActiveValues.Reset();
+	ActiveOnHitEffects.Reset();
+	ActiveTrailScale = 1.f;
 	bAiming = false;
 	bCommitted = false;
 }
@@ -46,6 +52,22 @@ void UProjectRAbility_Skill::OnConfirm(FGameplayEventData Payload)
 	{
 		UE_LOG(LogProjectRAbility, Log, TEXT("Confirm ignored while casting %s"), *GetClass()->GetName());
 		return;
+	}
+	// Commit and hit windows must share the values at the confirmation click.
+	ActiveValues = GetCurrentFinalValues();
+	ActiveOnHitEffects.Reset();
+	ActiveTrailScale = 1.f;
+	const AActor* Avatar = GetAvatarActorFromActorInfo();
+	const UProjectRSkillModifierComponent* Modifiers = Avatar ? Avatar->FindComponentByClass<UProjectRSkillModifierComponent>() : nullptr;
+	const FProjectRSkillRow* Base = FindSkillRow();
+	if (Base && Modifiers && ActiveValues.IsSet())
+	{
+		ActiveOnHitEffects = Modifiers->GetOnHitEffects(SkillRow.RowName);
+		const double BaseReach = static_cast<double>(Base->Range) * Base->SizeScale;
+		if (BaseReach > 0.0)
+		{
+			ActiveTrailScale = static_cast<float>((static_cast<double>(ActiveValues->Range) * ActiveValues->SizeScale) / BaseReach);
+		}
 	}
 	if (!CommitAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo))
 	{
@@ -95,14 +117,102 @@ const FProjectRSkillRow* UProjectRAbility_Skill::FindSkillRow() const
 	return Row;
 }
 
+TOptional<FProjectRSkillRow> UProjectRAbility_Skill::GetCurrentFinalValues() const
+{
+	const FProjectRSkillRow* Row = FindSkillRow();
+	if (!Row) { return {}; }
+	const AActor* Avatar = GetAvatarActorFromActorInfo();
+	const UProjectRSkillModifierComponent* Modifiers = Avatar ? Avatar->FindComponentByClass<UProjectRSkillModifierComponent>() : nullptr;
+	return Modifiers ? Modifiers->GetFinalValues(SkillRow.RowName, *Row) : *Row;
+}
+
 float UProjectRAbility_Skill::GetCooldownDuration() const
 {
-	// Ended instances retain their snapshot until reset; pre-activation checks need today's table.
-	if (IsActive())
+	// The snapshot is set before CommitAbility, which queries the cooldown too.
+	if (IsActive() && ActiveValues.IsSet()) { return ActiveValues->Cooldown; }
+	const TOptional<FProjectRSkillRow> Values = GetCurrentFinalValues();
+	return Values.IsSet() ? Values->Cooldown : Super::GetCooldownDuration();
+}
+
+void UProjectRAbility_Skill::ApplyOnHitEffects(TConstArrayView<AActor*> DamagedActors)
+{
+	UAbilitySystemComponent* SourceASC = GetAbilitySystemComponentFromActorInfo();
+	if (!SourceASC) { return; }
+	for (AActor* Target : DamagedActors)
 	{
-		const FProjectRSkillRow* Values = GetActiveValues();
-		return Values ? Values->Cooldown : Super::GetCooldownDuration();
+		if (!IsValid(Target)) { continue; }
+		UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
+		if (!TargetASC) { continue; }
+		for (const FProjectRSkillOnHitEffect& Entry : ActiveOnHitEffects)
+		{
+			bool bApplied = false;
+			// An earlier on-hit effect may have killed this target.
+			if (!IsDead(Target))
+			{
+				FGameplayEffectSpecHandle Spec = MakeOutgoingGameplayEffectSpec(Entry.Effect, GetAbilityLevel());
+				if (Spec.IsValid())
+				{
+					Spec.Data->SetSetByCallerMagnitude(SetByCaller_Damage, Entry.Magnitude);
+					Spec.Data->AddDynamicAssetTag(Damage_Extra);
+					bApplied = SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data.Get(), TargetASC).WasSuccessfullyApplied();
+				}
+			}
+			UE_LOG(LogProjectRAbility, Log, TEXT("Skill on-hit %s: effect %s, magnitude %g %s"),
+				*GetNameSafe(Target), *GetNameSafe(Entry.Effect.Get()), Entry.Magnitude, bApplied ? TEXT("applied") : TEXT("ignored"));
+		}
 	}
-	const FProjectRSkillRow* Row = FindSkillRow();
-	return Row ? Row->Cooldown : Super::GetCooldownDuration();
+}
+
+void UProjectRAbility_Skill::OnHitWindowBegin()
+{
+	Super::OnHitWindowBegin();
+	StopTrail();
+	AActor* Avatar = GetAvatarActorFromActorInfo();
+	// Prefer the character body mesh; another skeletal mesh (for example a weapon) may be found first otherwise.
+	const ACharacter* Character = Cast<ACharacter>(Avatar);
+	USkeletalMeshComponent* Mesh = Character ? Character->GetMesh() : Avatar ? Avatar->FindComponentByClass<USkeletalMeshComponent>() : nullptr;
+	if (!TrailVfx || !Mesh) { return; }
+	FName Socket = TrailSocket;
+	if (!Socket.IsNone() && !Mesh->DoesSocketExist(Socket))
+	{
+		if (!bTrailSocketWarningLogged)
+		{
+			UE_LOG(LogProjectRAbility, Warning, TEXT("Skill trail on %s: missing socket '%s'; attaching to mesh root"), *GetName(), *Socket.ToString());
+			bTrailSocketWarningLogged = true;
+		}
+		Socket = NAME_None;
+	}
+	ActiveTrail = UNiagaraFunctionLibrary::SpawnSystemAttached(TrailVfx, Mesh, Socket, TrailLocationOffset,
+		TrailRotationOffset, EAttachLocation::KeepRelativeOffset, false, false);
+	if (ActiveTrail)
+	{
+		ActiveTrail->SetVariableFloat(TrailScaleParameter, ActiveTrailScale);
+		ActiveTrail->Activate();
+	}
+}
+
+void UProjectRAbility_Skill::OnHitWindowEnd()
+{
+	StopTrail();
+	Super::OnHitWindowEnd();
+}
+
+void UProjectRAbility_Skill::StopTrail()
+{
+	if (IsValid(ActiveTrail))
+	{
+		// Existing particles fade out; the component destroys itself afterwards.
+		ActiveTrail->SetAutoDestroy(true);
+		ActiveTrail->Deactivate();
+	}
+	ActiveTrail = nullptr;
+}
+
+void UProjectRAbility_Skill::EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled)
+{
+	if (IsEndAbilityValid(Handle, ActorInfo) && ScopeLockCount == 0)
+	{
+		StopTrail();
+	}
+	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }

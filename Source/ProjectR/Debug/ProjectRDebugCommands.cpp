@@ -5,6 +5,8 @@
 #include "AbilitySystemGlobals.h"
 #include "AbilitySystem/Effects/ProjectRGameplayEffect_Damage.h"
 #include "AbilitySystem/ProjectRAttributeSet.h"
+#include "AbilitySystem/ProjectRSkillModifierComponent.h"
+#include "AbilitySystem/ProjectRSkillModifierAsset.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -57,6 +59,91 @@ void DamagePlayer(const TArray<FString>& Args, UWorld* World)
 	// Instant effects do not retain an active effect handle; observe executed health instead.
 	UE_LOG(LogProjectR, Log, TEXT("ProjectR.DamagePlayer: %s (health %g -> %g)"), After < Before ? TEXT("applied") : TEXT("ignored"), Before, After);
 }
+
+UProjectRSkillModifierComponent* GetPlayerModifiers(UWorld* World)
+{
+	ULocalPlayer* Player = World ? World->GetFirstLocalPlayerFromController() : nullptr;
+	APlayerController* Controller = Player ? Player->GetPlayerController(World) : nullptr;
+	APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+	UProjectRSkillModifierComponent* Modifiers = Pawn ? Pawn->FindComponentByClass<UProjectRSkillModifierComponent>() : nullptr;
+	if (!Modifiers)
+	{
+		UE_LOG(LogProjectR, Warning, TEXT("ProjectR.SkillModifier: no modifier component on the first local player"));
+	}
+	return Modifiers;
+}
+
+void AddSkillModifier(const TArray<FString>& Args, UWorld* World)
+{
+	const TCHAR* Usage = TEXT("Usage: ProjectR.SkillModifier.Add <SkillID|All> <Damage|Cooldown|Range|Angle|SizeScale> <Add|Ratio> <Value>");
+	FProjectRSkillStatChange Change;
+	float Value = 0.f;
+	const TCHAR* Stats[] = {TEXT("Damage"), TEXT("Cooldown"), TEXT("Range"), TEXT("Angle"), TEXT("SizeScale")};
+	int32 StatIndex = INDEX_NONE;
+	if (Args.Num() == 4)
+	{
+		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Stats); ++Index)
+		{
+			if (Args[1].Equals(Stats[Index], ESearchCase::IgnoreCase)) { StatIndex = Index; break; }
+		}
+	}
+	if (Args.Num() != 4 || Args[0].IsEmpty() || FName(*Args[0]).IsNone() || StatIndex == INDEX_NONE ||
+		(!Args[2].Equals(TEXT("Add"), ESearchCase::IgnoreCase) && !Args[2].Equals(TEXT("Ratio"), ESearchCase::IgnoreCase)) ||
+		!LexTryParseString(Value, *Args[3]) || !FMath::IsFinite(Value))
+	{
+		UE_LOG(LogProjectR, Warning, TEXT("%s"), Usage);
+		return;
+	}
+	Change.Stat = static_cast<EProjectRSkillStat>(StatIndex);
+	if (Args[2].Equals(TEXT("Add"), ESearchCase::IgnoreCase)) { Change.Add = Value; }
+	else { Change.Ratio = Value; }
+	if (UProjectRSkillModifierComponent* Modifiers = GetPlayerModifiers(World))
+	{
+		FProjectRSkillModifier Modifier;
+		Modifier.TargetSkillID = Args[0].Equals(TEXT("All"), ESearchCase::IgnoreCase) ? NAME_None : FName(*Args[0]);
+		Modifier.Changes.Add(Change);
+		Modifiers->AddModifier(Modifier);
+	}
+}
+
+void ClearSkillModifiers(const TArray<FString>& Args, UWorld* World)
+{
+	if (!Args.IsEmpty())
+	{
+		UE_LOG(LogProjectR, Warning, TEXT("Usage: ProjectR.SkillModifier.Clear"));
+		return;
+	}
+	if (UProjectRSkillModifierComponent* Modifiers = GetPlayerModifiers(World)) { Modifiers->RemoveAllModifiers(); }
+}
+
+void AddSkillModifierAsset(const TArray<FString>& Args, UWorld* World)
+{
+	if (Args.Num() != 1 || Args[0].IsEmpty())
+	{
+		UE_LOG(LogProjectR, Warning, TEXT("Usage: ProjectR.SkillModifier.AddAsset <ObjectPath>"));
+		return;
+	}
+	UProjectRSkillModifierComponent* Modifiers = GetPlayerModifiers(World);
+	if (!Modifiers) { return; }
+	UProjectRSkillModifierAsset* Asset = LoadObject<UProjectRSkillModifierAsset>(nullptr, *Args[0]);
+	if (!Asset)
+	{
+		UE_LOG(LogProjectR, Warning, TEXT("ProjectR.SkillModifier.AddAsset: could not load modifier asset '%s'"), *Args[0]);
+		return;
+	}
+	Modifiers->AddModifierAsset(Asset);
+}
+
+FAutoConsoleCommandWithWorldAndArgs AddSkillModifierAssetCommand(
+	TEXT("ProjectR.SkillModifier.AddAsset"), TEXT("Usage: ProjectR.SkillModifier.AddAsset <ObjectPath>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&AddSkillModifierAsset));
+
+FAutoConsoleCommandWithWorldAndArgs AddSkillModifierCommand(
+	TEXT("ProjectR.SkillModifier.Add"), TEXT("Usage: ProjectR.SkillModifier.Add <SkillID|All> <Damage|Cooldown|Range|Angle|SizeScale> <Add|Ratio> <Value>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&AddSkillModifier));
+FAutoConsoleCommandWithWorldAndArgs ClearSkillModifiersCommand(
+	TEXT("ProjectR.SkillModifier.Clear"), TEXT("Usage: ProjectR.SkillModifier.Clear"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&ClearSkillModifiers));
 
 FAutoConsoleCommandWithWorldAndArgs DamagePlayerCommand(
 	TEXT("ProjectR.DamagePlayer"), TEXT("Damage the first local player through GAS. Usage: ProjectR.DamagePlayer [Amount=10]"),

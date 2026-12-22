@@ -12,8 +12,8 @@
 	GAMEPLAYATTRIBUTE_VALUE_INITTER(PropertyName)
 
 DECLARE_MULTICAST_DELEGATE(FProjectROutOfHealth);
-DECLARE_MULTICAST_DELEGATE_OneParam(FProjectRDamaged, float);
-DECLARE_MULTICAST_DELEGATE_OneParam(FProjectRDamageApplied, float);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FProjectRDamaged, float, bool);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FProjectRDamageApplied, float, bool);
 
 UCLASS()
 class PROJECTR_API UProjectRAttributeSet : public UAttributeSet

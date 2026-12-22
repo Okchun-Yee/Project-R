@@ -5,9 +5,9 @@
 #include "ProjectR.h"
 #include "UI/ProjectRHUDWidget.h"
 
-void AProjectRHUD::ShowDamageNumber(const FVector& WorldLocation, float Damage, bool bPlayerDamaged)
+void AProjectRHUD::ShowDamageNumber(const AActor* DamagedActor, const FVector& WorldLocation, float Damage, bool bPlayerDamaged, bool bExtraDamage)
 {
-	if (HUDWidget) { HUDWidget->ShowDamageNumber(WorldLocation, Damage, bPlayerDamaged); }
+	if (HUDWidget) { HUDWidget->ShowDamageNumber(DamagedActor, WorldLocation, Damage, bPlayerDamaged, bExtraDamage); }
 }
 
 void AProjectRHUD::BeginPlay()

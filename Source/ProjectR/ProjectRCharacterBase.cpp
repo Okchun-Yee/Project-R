@@ -81,12 +81,12 @@ bool AProjectRCharacterBase::IsDead() const
 	return AbilitySystemComponent->HasMatchingGameplayTag(ProjectRGameplayTags::State_Dead);
 }
 
-void AProjectRCharacterBase::HandleDamaged(float Damage)
+void AProjectRCharacterBase::HandleDamaged(float Damage, bool bExtraDamage)
 {
-	SendHitReactEvent(Damage);
+	if (!bExtraDamage) { SendHitReactEvent(Damage); }
 }
 
-void AProjectRCharacterBase::HandleDamageApplied(float Damage)
+void AProjectRCharacterBase::HandleDamageApplied(float Damage, bool bExtraDamage)
 {
 	APlayerController* FirstPlayerController = GetWorld()->GetFirstPlayerController();
 	AProjectRHUD* PlayerHUD = FirstPlayerController ? FirstPlayerController->GetHUD<AProjectRHUD>() : nullptr;
@@ -94,7 +94,7 @@ void AProjectRCharacterBase::HandleDamageApplied(float Damage)
 	{
 		const FVector CapsuleTop = GetCapsuleComponent()->GetComponentLocation()
 			+ FVector::UpVector * GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
-		PlayerHUD->ShowDamageNumber(CapsuleTop, Damage, IsPlayerControlled());
+		PlayerHUD->ShowDamageNumber(this, CapsuleTop, Damage, IsPlayerControlled(), bExtraDamage);
 	}
 }
 

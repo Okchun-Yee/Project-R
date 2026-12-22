@@ -44,8 +44,8 @@ protected:
 	FGenericTeamId TeamId = FGenericTeamId::NoTeam;
 
 	virtual float GetInitialMaxHealth() const;
-	virtual void HandleDamaged(float Damage);
-	void HandleDamageApplied(float Damage);
+	virtual void HandleDamaged(float Damage, bool bExtraDamage);
+	void HandleDamageApplied(float Damage, bool bExtraDamage);
 	bool SendHitReactEvent(float Damage);
 	bool HasHitReactAbility() const;
 	virtual void HandleDeath();

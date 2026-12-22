@@ -9,6 +9,7 @@
 #include "Movement/ProjectRMoveCommandComponent.h"
 #include "AbilitySystem/ProjectRActionStateViewComponent.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
+#include "AbilitySystem/ProjectRSkillModifierComponent.h"
 #include "ProjectRGameplayTags.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Camera/CameraComponent.h"
@@ -25,6 +26,8 @@ AProjectRCharacter::AProjectRCharacter()
 	TeamId = FGenericTeamId(0);
 
 	ActionStateViewComponent = CreateDefaultSubobject<UProjectRActionStateViewComponent>(TEXT("ActionStateViewComponent"));
+
+	SkillModifierComponent = CreateDefaultSubobject<UProjectRSkillModifierComponent>(TEXT("SkillModifierComponent"));
 
 	MoveCommandComponent = CreateDefaultSubobject<UProjectRMoveCommandComponent>(TEXT("MoveCommandComponent"));
 

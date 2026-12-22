@@ -1,6 +1,7 @@
 #include "AbilitySystem/ProjectRAttributeSet.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
 #include "GameplayEffectExtension.h"
+#include "ProjectRGameplayTags.h"
 
 void UProjectRAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
 {
@@ -30,14 +31,17 @@ void UProjectRAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCa
 		return;
 	}
 
+	FGameplayTagContainer AssetTags;
+	Data.EffectSpec.GetAllAssetTags(AssetTags);
+	const bool bExtraDamage = AssetTags.HasTag(ProjectRGameplayTags::Damage_Extra);
 	const float HealthBefore = GetHealth();
 	const float HealthAfter = FMath::Clamp(HealthBefore - Damage, 0.f, GetMaxHealth());
 	SetHealth(HealthAfter);
 	if (HealthBefore > 0.f)
 	{
-		OnDamageApplied.Broadcast(Damage);
+		OnDamageApplied.Broadcast(Damage, bExtraDamage);
 	}
-	UE_LOG(LogProjectRAbility, Log, TEXT("%s received %g damage: Health %g -> %g"), *GetNameSafe(GetOwningActor()), Damage, HealthBefore, HealthAfter);
+	UE_LOG(LogProjectRAbility, Log, TEXT("%s received %g damage: Health %g -> %g%s"), *GetNameSafe(GetOwningActor()), Damage, HealthBefore, HealthAfter, bExtraDamage ? TEXT(" (extra)") : TEXT(""));
 	if (HealthBefore > 0.f && HealthAfter == 0.f && !bOutOfHealthNotified)
 	{
 		bOutOfHealthNotified = true;
@@ -45,6 +49,6 @@ void UProjectRAttributeSet::PostGameplayEffectExecute(const FGameplayEffectModCa
 	}
 	else if (HealthAfter > 0.f)
 	{
-		OnDamaged.Broadcast(Damage);
+		OnDamaged.Broadcast(Damage, bExtraDamage);
 	}
 }

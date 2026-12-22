@@ -12,7 +12,7 @@ class PROJECTR_API AProjectRHUD : public AHUD
 	GENERATED_BODY()
 
 public:
-	void ShowDamageNumber(const FVector& WorldLocation, float Damage, bool bPlayerDamaged);
+	void ShowDamageNumber(const AActor* DamagedActor, const FVector& WorldLocation, float Damage, bool bPlayerDamaged, bool bExtraDamage);
 
 protected:
 	UPROPERTY(EditDefaultsOnly, Category="UI")

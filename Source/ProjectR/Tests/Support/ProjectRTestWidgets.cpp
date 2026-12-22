@@ -1,10 +1,23 @@
 #include "Tests/Support/ProjectRTestWidgets.h"
 
+#include "GameplayEffectComponents/AssetTagsGameplayEffectComponent.h"
+#include "ProjectRGameplayTags.h"
+
+UProjectRTestExtraDamageEffect::UProjectRTestExtraDamageEffect()
+{
+	auto* AssetTags = CreateDefaultSubobject<UAssetTagsGameplayEffectComponent>(TEXT("ExtraDamageAssetTags"));
+	GEComponents.Add(AssetTags);
+	FInheritedTagContainer Tags;
+	Tags.AddTag(ProjectRGameplayTags::Damage_Extra);
+	AssetTags->SetAndApplyAssetTagChanges(Tags);
+}
+
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
+#include "Components/SizeBox.h"
 
 void UProjectRTestHealthBarWidget::CreateTestControls()
 {
@@ -66,11 +79,25 @@ void UProjectRTestDamageNumberWidget::CreateTestControls()
 	DamageText = NewObject<UTextBlock>(this);
 }
 
+void UProjectRTestDamageNumberWidget::UseDamageTextLayout()
+{
+	CastChecked<USizeBox>(WidgetTree->RootWidget)->SetContent(DamageText);
+}
+
+void UProjectRTestDamageNumberWidget::SetTestLayoutHeight(float Height)
+{
+	CastChecked<USizeBox>(WidgetTree->RootWidget)->SetHeightOverride(Height);
+}
+
 bool UProjectRTestDamageNumberWidget::Initialize()
 {
 	// Mapless tests have no player context, so NativeOnInitialized is skipped.
 	const bool bNewlyInitialized = Super::Initialize();
-	if (bNewlyInitialized) { CreateTestControls(); }
+	if (bNewlyInitialized)
+	{
+		CreateTestControls();
+		WidgetTree->RootWidget = WidgetTree->ConstructWidget<USizeBox>();
+	}
 	return bNewlyInitialized;
 }
 
@@ -82,5 +109,15 @@ FString UProjectRTestDamageNumberWidget::GetDisplayedText() const
 FLinearColor UProjectRTestDamageNumberWidget::GetDisplayedColor() const
 {
 	return DamageText->GetColorAndOpacity().GetSpecifiedColor();
+}
+
+void UProjectRTestDamageNumberWidget::SetTestFont(const FSlateFontInfo& Font)
+{
+	DamageText->SetFont(Font);
+}
+
+FSlateFontInfo UProjectRTestDamageNumberWidget::GetDisplayedFont() const
+{
+	return DamageText->GetFont();
 }
 #endif

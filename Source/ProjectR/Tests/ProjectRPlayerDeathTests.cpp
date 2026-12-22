@@ -238,7 +238,7 @@ bool FProjectRPlayerDeathDebugTest::RunTest(const FString& Parameters)
 	int32 Damaged = 0;
 	int32 Deaths = 0;
 	auto* Attributes = const_cast<UProjectRAttributeSet*>(F.ASC->GetSetChecked<UProjectRAttributeSet>());
-	const auto DamageHandle = Attributes->OnDamaged.AddLambda([&](float) { ++Damaged; });
+	const auto DamageHandle = Attributes->OnDamaged.AddLambda([&](float, bool) { ++Damaged; });
 	const auto DeathHandle = Attributes->OnOutOfHealth.AddLambda([&]() { ++Deaths; });
 	Command->Execute({}, &F.TestWorld.Get(), *GLog);
 	TestEqual(TEXT("Default request deals ten through real damage path"), F.Health(), 90.f);

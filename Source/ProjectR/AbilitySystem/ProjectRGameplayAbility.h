@@ -33,8 +33,8 @@ protected:
 	void FacePoint(const FVector& Point);
 	// Reads the first location target datum; failure leaves OutLocation unchanged.
 	static bool GetEventLocation(const FGameplayEventData& Payload, FVector& OutLocation);
-	// Damages each eligible actor once using one lazy spec, then sends successful character hits to feedback.
-	void ApplyDamageToHits(TConstArrayView<FHitResult> Hits, float DamageAmount);
+	// Returns each successfully damaged actor once; only character hits receive feedback.
+	TArray<AActor*> ApplyDamageToHits(TConstArrayView<FHitResult> Hits, float DamageAmount);
 
 	UPROPERTY(EditDefaultsOnly, Category="Feedback", meta=(RowType="/Script/ProjectR.ProjectRHitFeedbackRow"))
 	FDataTableRowHandle HitFeedback;
