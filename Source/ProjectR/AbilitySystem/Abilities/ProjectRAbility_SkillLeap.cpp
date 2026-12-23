@@ -88,6 +88,7 @@ void UProjectRAbility_SkillLeap::StartCastActionPhase()
 
 void UProjectRAbility_SkillLeap::StopLeap()
 {
+	StopCastVfx();
 	const bool bWasLeaping = bLeaping;
 	bLeaping = false;
 	if (UWorld* World = GetWorld()) { World->GetTimerManager().ClearTimer(LeapTimeout); }
@@ -116,6 +117,8 @@ void UProjectRAbility_SkillLeap::OnLeapFinished()
 	if (!IsActive()) { return; }
 	const FProjectRSkillRow* Values = GetActiveValues();
 	const FVector Start = LeapingCharacter->GetActorLocation();
+	const FVector Feet = Start - FVector::UpVector * LeapingCharacter->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	PlayImpactVfx(Feet, FRotator(0.f, LeapingCharacter->GetActorRotation().Yaw, 0.f));
 	const float Radius = FMath::Max(0.f, ImpactRadius * Values->SizeScale);
 	TArray<FOverlapResult> Overlaps;
 	FCollisionObjectQueryParams Pawns;

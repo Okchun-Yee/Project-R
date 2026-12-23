@@ -29,6 +29,10 @@ protected:
 
 	void ApplyOnHitEffects(TConstArrayView<AActor*> DamagedActors);
 	float GetTrailScale() const { return ActiveTrailScale; }
+	float GetEffectScale() const { return ActiveEffectScale; }
+	virtual void PlayCastVfx();
+	virtual void StopCastVfx();
+	virtual void PlayImpactVfx(const FVector& Location, const FRotator& Rotation);
 	virtual void OnHitWindowBegin() override;
 	virtual void OnHitWindowEnd() override;
 	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
@@ -42,8 +46,26 @@ protected:
 	FVector TrailLocationOffset = FVector::ZeroVector;
 	UPROPERTY(EditDefaultsOnly, Category="VFX")
 	FRotator TrailRotationOffset = FRotator::ZeroRotator;
+	// Niagara user float shared by the trail, cast and impact effects.
 	UPROPERTY(EditDefaultsOnly, Category="VFX")
 	FName TrailScaleParameter = TEXT("SkillScale");
+
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	TObjectPtr<UNiagaraSystem> CastVfx;
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	FName CastVfxSocket = NAME_None;
+	// Offsets are relative to CastVfxSocket (socket space).
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	FVector CastVfxLocationOffset = FVector::ZeroVector;
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	FRotator CastVfxRotationOffset = FRotator::ZeroRotator;
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	TObjectPtr<UNiagaraSystem> ImpactVfx;
+	// Offsets are relative to the supplied impact rotation.
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	FVector ImpactVfxLocationOffset = FVector::ZeroVector;
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	FRotator ImpactVfxRotationOffset = FRotator::ZeroRotator;
 
 	virtual float GetCooldownDuration() const override;
 	const FProjectRSkillRow* GetActiveValues() const { return ActiveValues.IsSet() ? &ActiveValues.GetValue() : nullptr; }
@@ -73,7 +95,11 @@ private:
 	TArray<FProjectRSkillOnHitEffect> ActiveOnHitEffects;
 	UPROPERTY(Transient)
 	TObjectPtr<UNiagaraComponent> ActiveTrail;
+	UPROPERTY(Transient)
+	TObjectPtr<UNiagaraComponent> ActiveCastVfx;
 	float ActiveTrailScale = 1.f;
+	float ActiveEffectScale = 1.f;
+	bool bCastSocketWarningLogged = false;
 	bool bTrailSocketWarningLogged = false;
 	mutable bool bSkillRowWarningLogged = false;
 

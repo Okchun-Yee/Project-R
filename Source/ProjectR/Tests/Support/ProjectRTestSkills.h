@@ -4,6 +4,8 @@
 #include "AbilitySystem/Abilities/ProjectRAbility_Skill.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_SkillCone.h"
 #include "GameplayEffect.h"
+#include "AbilitySystem/Abilities/ProjectRAbility_SkillCharge.h"
+#include "AbilitySystem/Abilities/ProjectRAbility_SkillLeap.h"
 #include "ProjectRTestSkills.generated.h"
 
 // Exist for automation tests only because the skill base class is abstract.
@@ -34,4 +36,64 @@ class UProjectRGameplayEffect_TestSkillOnHitHealth : public UGameplayEffect
 	GENERATED_BODY()
 public:
 	UProjectRGameplayEffect_TestSkillOnHitHealth();
+};
+
+// Plain value recorder: it owns no UObject references and also works without a render scene.
+struct FProjectRSkillVfxRecord
+{
+	TArray<FName> Calls;
+	TArray<float> CastScales;
+	TArray<float> StopScales;
+	TArray<float> ImpactScales;
+	TArray<FVector> ImpactLocations;
+	TArray<FRotator> ImpactRotations;
+	TFunction<void()> OnImpact;
+};
+
+UCLASS(NotBlueprintable, Transient)
+class UProjectRAbility_Vfx_Test : public UProjectRAbility_Skill
+{
+	GENERATED_BODY()
+public:
+	FProjectRSkillVfxRecord Vfx;
+	float TestEffectScale() const { return GetEffectScale(); }
+	void TestStopCastVfx() { StopCastVfx(); }
+protected:
+	virtual void OnCastConfirmed() override;
+	virtual void StartCastActionPhase() override;
+	virtual void PlayCastVfx() override;
+	virtual void StopCastVfx() override;
+	virtual void PlayImpactVfx(const FVector& Location, const FRotator& Rotation) override;
+};
+
+UCLASS(NotBlueprintable, Transient)
+class UProjectRAbility_ChargeVfx_Test : public UProjectRAbility_SkillCharge
+{
+	GENERATED_BODY()
+public:
+	FProjectRSkillVfxRecord Vfx;
+	float TestEffectScale() const { return GetEffectScale(); }
+	void TestStopCastVfx() { StopCastVfx(); }
+protected:
+	virtual void OnCastConfirmed() override;
+	virtual void StartCastActionPhase() override;
+	virtual void PlayCastVfx() override;
+	virtual void StopCastVfx() override;
+	virtual void PlayImpactVfx(const FVector& Location, const FRotator& Rotation) override;
+};
+
+UCLASS(NotBlueprintable, Transient)
+class UProjectRAbility_LeapVfx_Test : public UProjectRAbility_SkillLeap
+{
+	GENERATED_BODY()
+public:
+	FProjectRSkillVfxRecord Vfx;
+	float TestEffectScale() const { return GetEffectScale(); }
+	void TestStopCastVfx() { StopCastVfx(); }
+protected:
+	virtual void OnCastConfirmed() override;
+	virtual void StartCastActionPhase() override;
+	virtual void PlayCastVfx() override;
+	virtual void StopCastVfx() override;
+	virtual void PlayImpactVfx(const FVector& Location, const FRotator& Rotation) override;
 };

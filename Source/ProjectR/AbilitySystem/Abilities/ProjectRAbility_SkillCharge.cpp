@@ -172,6 +172,7 @@ void UProjectRAbility_SkillCharge::ContactTarget(const FHitResult& Hit)
 
 void UProjectRAbility_SkillCharge::StopCharge()
 {
+	StopCastVfx();
 	const bool bWasCharging = bCharging;
 	bCharging = false;
 	if (ChargingCharacter)

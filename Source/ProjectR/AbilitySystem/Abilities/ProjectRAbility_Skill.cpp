@@ -43,10 +43,12 @@ void UProjectRAbility_Skill::ActivateAbility(const FGameplayAbilitySpecHandle Ha
 void UProjectRAbility_Skill::ResetRuntimeState()
 {
 	StopTrail();
+	StopCastVfx();
 	Super::ResetRuntimeState();
 	ActiveValues.Reset();
 	ActiveOnHitEffects.Reset();
 	ActiveTrailScale = 1.f;
+	ActiveEffectScale = 1.f;
 	bAiming = false;
 	bCommitted = false;
 }
@@ -67,12 +69,17 @@ void UProjectRAbility_Skill::ConfirmCast(const FGameplayEventData* Payload)
 	ActiveValues = GetCurrentFinalValues();
 	ActiveOnHitEffects.Reset();
 	ActiveTrailScale = 1.f;
+	ActiveEffectScale = 1.f;
 	const AActor* Avatar = GetAvatarActorFromActorInfo();
 	const UProjectRSkillModifierComponent* Modifiers = Avatar ? Avatar->FindComponentByClass<UProjectRSkillModifierComponent>() : nullptr;
 	const FProjectRSkillRow* Base = FindSkillRow();
 	if (Base && Modifiers && ActiveValues.IsSet())
 	{
 		ActiveOnHitEffects = Modifiers->GetOnHitEffects(SkillRow.RowName);
+		if (Base->SizeScale > 0.f)
+		{
+			ActiveEffectScale = ActiveValues->SizeScale / Base->SizeScale;
+		}
 		const double BaseReach = static_cast<double>(Base->Range) * Base->SizeScale;
 		if (BaseReach > 0.0)
 		{
@@ -98,7 +105,8 @@ void UProjectRAbility_Skill::ConfirmCast(const FGameplayEventData* Payload)
 	OnCastConfirmed();
 	if (IsActive())
 	{
-		StartCastActionPhase();
+		PlayCastVfx();
+		if (IsActive()) { StartCastActionPhase(); }
 	}
 }
 
@@ -232,6 +240,57 @@ void UProjectRAbility_Skill::EndAbility(const FGameplayAbilitySpecHandle Handle,
 	if (IsEndAbilityValid(Handle, ActorInfo) && ScopeLockCount == 0)
 	{
 		StopTrail();
+		StopCastVfx();
 	}
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
+}
+
+void UProjectRAbility_Skill::PlayCastVfx()
+{
+	StopCastVfx();
+	if (!CastVfx) { return; }
+	AActor* Avatar = GetAvatarActorFromActorInfo();
+	const ACharacter* Character = Cast<ACharacter>(Avatar);
+	USkeletalMeshComponent* Mesh = Character ? Character->GetMesh() : Avatar ? Avatar->FindComponentByClass<USkeletalMeshComponent>() : nullptr;
+	if (!Mesh) { return; }
+	FName Socket = CastVfxSocket;
+	if (!Socket.IsNone() && !Mesh->DoesSocketExist(Socket))
+	{
+		if (!bCastSocketWarningLogged)
+		{
+			UE_LOG(LogProjectRAbility, Warning, TEXT("Skill cast effect on %s: missing socket '%s'; attaching to mesh root"), *GetName(), *Socket.ToString());
+			bCastSocketWarningLogged = true;
+		}
+		Socket = NAME_None;
+	}
+	ActiveCastVfx = UNiagaraFunctionLibrary::SpawnSystemAttached(CastVfx, Mesh, Socket, CastVfxLocationOffset,
+		CastVfxRotationOffset, EAttachLocation::KeepRelativeOffset, true, false);
+	if (IsValid(ActiveCastVfx))
+	{
+		ActiveCastVfx->SetVariableFloat(TrailScaleParameter, ActiveEffectScale);
+		ActiveCastVfx->Activate();
+	}
+}
+
+void UProjectRAbility_Skill::StopCastVfx()
+{
+	if (IsValid(ActiveCastVfx))
+	{
+		ActiveCastVfx->SetAutoDestroy(true);
+		ActiveCastVfx->Deactivate();
+	}
+	ActiveCastVfx = nullptr;
+}
+
+void UProjectRAbility_Skill::PlayImpactVfx(const FVector& Location, const FRotator& Rotation)
+{
+	if (!ImpactVfx) { return; }
+	UNiagaraComponent* Effect = UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), ImpactVfx,
+		Location + Rotation.RotateVector(ImpactVfxLocationOffset),
+		(Rotation.Quaternion() * ImpactVfxRotationOffset.Quaternion()).Rotator(), FVector::OneVector, true, false);
+	if (IsValid(Effect))
+	{
+		Effect->SetVariableFloat(TrailScaleParameter, ActiveEffectScale);
+		Effect->Activate();
+	}
 }
