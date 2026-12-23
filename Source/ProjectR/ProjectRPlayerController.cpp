@@ -123,9 +123,8 @@ UProjectRMoveCommandComponent* AProjectRPlayerController::FindMoveCommandCompone
 
 void AProjectRPlayerController::OnInputStarted()
 {
-	if (UProjectRMoveCommandComponent* Component = FindMoveCommandComponent())
+	if (FindMoveCommandComponent())
 	{
-		if (InputRouter->CanStartMove()) { Component->StopMove(); }
 		UpdateCachedDestination();
 	}
 }
@@ -136,7 +135,7 @@ void AProjectRPlayerController::OnSetDestinationTriggered()
 	if (UProjectRMoveCommandComponent* Component = FindMoveCommandComponent())
 	{
 		UpdateCachedDestination();
-		Component->UpdateFollow(CachedDestination);
+		if (FollowTime > ShortPressThreshold) { Component->UpdateFollow(CachedDestination); }
 	}
 }
 

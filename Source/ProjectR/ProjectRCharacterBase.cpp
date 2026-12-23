@@ -6,6 +6,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/RootMotionSource.h"
 #include "GameFramework/PlayerController.h"
 #include "Engine/World.h"
 #include "ProjectRGameplayTags.h"
@@ -79,6 +80,35 @@ float AProjectRCharacterBase::GetInitialMaxHealth() const
 bool AProjectRCharacterBase::IsDead() const
 {
 	return AbilitySystemComponent->HasMatchingGameplayTag(ProjectRGameplayTags::State_Dead);
+}
+
+bool AProjectRCharacterBase::ReceiveKnockback(const FVector& Direction, float Distance, float Duration)
+{
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	const FVector Horizontal = Direction.GetSafeNormal2D();
+	if (Direction.ContainsNaN() || Horizontal.IsNearlyZero() || !FMath::IsFinite(Distance) || !FMath::IsFinite(Duration)
+		|| Distance <= 0.f || Duration <= 0.f || IsDead() || !IsValid(Movement)
+		|| AbilitySystemComponent->HasMatchingGameplayTag(ProjectRGameplayTags::Status_SuperArmor))
+	{
+		UE_LOG(LogProjectRAbility, Verbose, TEXT("Knockback rejected on %s"), *GetName());
+		return false;
+	}
+	static const FName KnockbackName(TEXT("ProjectRKnockback"));
+	Movement->RemoveRootMotionSource(KnockbackName);
+	TSharedPtr<FRootMotionSource_ConstantForce> Source = MakeShared<FRootMotionSource_ConstantForce>();
+	Source->InstanceName = KnockbackName;
+	Source->AccumulateMode = ERootMotionAccumulateMode::Override;
+	Source->Priority = 1000;
+	Source->Force = Horizontal * (Distance / Duration);
+	Source->Duration = Duration;
+	// Knockback owns horizontal displacement without changing the movement mode or gravity.
+	Source->Settings.SetFlag(ERootMotionSourceSettingsFlags::IgnoreZAccumulate);
+	Source->Settings.UnSetFlag(ERootMotionSourceSettingsFlags::DisablePartialEndTick);
+	Source->FinishVelocityParams.Mode = ERootMotionFinishVelocityMode::SetVelocity;
+	Source->FinishVelocityParams.SetVelocity = FVector::ZeroVector;
+	const bool bStarted = Movement->ApplyRootMotionSource(Source) != uint16(ERootMotionSourceID::Invalid);
+	UE_LOG(LogProjectRAbility, Log, TEXT("Knockback on %s: distance %g, duration %g, started %d"), *GetName(), Distance, Duration, bStarted);
+	return bStarted;
 }
 
 void AProjectRCharacterBase::HandleDamaged(float Damage, bool bExtraDamage)

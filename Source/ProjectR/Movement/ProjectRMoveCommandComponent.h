@@ -56,6 +56,8 @@ private:
 	EProjectRMoveState MoveState = EProjectRMoveState::Idle;
 	bool bLoggedBlockedRequest = false;
 	bool bPathMoveActive = false;
+	// The shared path following component may now be following a basic attack request.
+	FAIRequestID PathMoveRequestID = FAIRequestID::InvalidRequest;
 
 	// Shared check for every move request. Returns the possessing controller through OutController when accepted.
 	EProjectRMoveRequestResult CheckRequest(AController*& OutController);

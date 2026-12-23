@@ -58,6 +58,9 @@ public:
 	virtual void PossessedBy(AController* NewController) override;
 	virtual FGenericTeamId GetGenericTeamId() const override { return TeamId; }
 	bool IsDead() const;
+	// Pushes the character horizontally over Distance cm in Duration seconds. Returns false when it is rejected
+	// (dead, Status.SuperArmor, or invalid values). Bosses use the super armor tag to stay in place.
+	bool ReceiveKnockback(const FVector& Direction, float Distance, float Duration);
 	UProjectRHitFeedbackComponent* GetHitFeedbackComponent() const { return HitFeedbackComponent.Get(); }
 	virtual void ReceiveHitFeedback(const FProjectRHitFeedbackRow& Feedback, const AActor* Attacker, const FHitResult& Hit);
 };

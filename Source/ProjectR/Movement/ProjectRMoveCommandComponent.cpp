@@ -73,6 +73,7 @@ EProjectRMoveRequestResult UProjectRMoveCommandComponent::RequestMoveTo(const FV
 	bPathMoveActive = true;
 	MoveState = EProjectRMoveState::Move;
 	UAIBlueprintHelperLibrary::SimpleMoveToLocation(Controller, Location);
+	PathMoveRequestID = BoundPathFollowingComponent ? BoundPathFollowingComponent->GetCurrentRequestId() : FAIRequestID::InvalidRequest;
 	return Result;
 }
 
@@ -81,7 +82,14 @@ EProjectRMoveRequestResult UProjectRMoveCommandComponent::UpdateFollow(const FVe
 	AController* Controller = nullptr;
 	const EProjectRMoveRequestResult Result = CheckRequest(Controller);
 	if (Result != EProjectRMoveRequestResult::Accepted) { return Result; }
+	// Abort broadcasts completion synchronously; it must not end the follow taking over.
 	bPathMoveActive = false;
+	if (BoundPathFollowingComponent && PathMoveRequestID.IsValid())
+	{
+		// Keep velocity so taking over from a path does not stutter.
+		BoundPathFollowingComponent->AbortMove(*this, FPathFollowingResultFlags::UserAbort, PathMoveRequestID, EPathFollowingVelocityMode::Keep);
+	}
+	PathMoveRequestID = FAIRequestID::InvalidRequest;
 	APawn* OwnerPawn = CastChecked<APawn>(GetOwner());
 	OwnerPawn->AddMovementInput((Location - OwnerPawn->GetActorLocation()).GetSafeNormal(), 1.f, false);
 	MoveState = EProjectRMoveState::Move;
@@ -91,6 +99,7 @@ EProjectRMoveRequestResult UProjectRMoveCommandComponent::UpdateFollow(const FVe
 void UProjectRMoveCommandComponent::EndFollow()
 {
 	bPathMoveActive = false;
+	PathMoveRequestID = FAIRequestID::InvalidRequest;
 	MoveState = EProjectRMoveState::Idle;
 }
 
@@ -118,6 +127,7 @@ void UProjectRMoveCommandComponent::BindPathFollowing(AController* Controller)
 {
 	UPathFollowingComponent* NewComponent = Controller ? Controller->FindComponentByClass<UPathFollowingComponent>() : nullptr;
 	if (BoundPathFollowingComponent == NewComponent) { return; }
+	PathMoveRequestID = FAIRequestID::InvalidRequest;
 	if (BoundPathFollowingComponent) { BoundPathFollowingComponent->OnRequestFinished.Remove(PathFinishedHandle); }
 	BoundPathFollowingComponent = NewComponent;
 	PathFinishedHandle.Reset();
@@ -135,6 +145,7 @@ void UProjectRMoveCommandComponent::OnControllerChanged(APawn* Pawn, AController
 
 void UProjectRMoveCommandComponent::OnPathFinished(FAIRequestID RequestID, const FPathFollowingResult& Result)
 {
+	if (RequestID == PathMoveRequestID) { PathMoveRequestID = FAIRequestID::InvalidRequest; }
 	// SimpleMove aborts the previous request synchronously when replacing a path.
 	// Only the new path's actual completion should clear the movement state.
 	if (bPathMoveActive && !Result.HasFlag(FPathFollowingResultFlags::NewRequest)) { EndFollow(); }
