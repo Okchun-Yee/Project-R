@@ -81,7 +81,11 @@ void UProjectRAbility_Skill::ConfirmCast(const FGameplayEventData* Payload)
 			ActiveEffectScale = ActiveValues->SizeScale / Base->SizeScale;
 		}
 		const double BaseReach = static_cast<double>(Base->Range) * Base->SizeScale;
-		if (BaseReach > 0.0)
+		if (!DoesRangeScaleTrail())
+		{
+			ActiveTrailScale = ActiveEffectScale;
+		}
+		else if (BaseReach > 0.0)
 		{
 			ActiveTrailScale = static_cast<float>((static_cast<double>(ActiveValues->Range) * ActiveValues->SizeScale) / BaseReach);
 		}

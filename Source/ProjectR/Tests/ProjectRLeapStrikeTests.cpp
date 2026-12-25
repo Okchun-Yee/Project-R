@@ -21,6 +21,7 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/RootMotionSource.h"
+#include "NiagaraComponent.h"
 #include "ProjectRGameplayTags.h"
 #include "Tests/Support/ProjectRTestCharacter.h"
 #include "Tests/Support/ProjectRTestSkills.h"
@@ -457,7 +458,7 @@ bool FProjectRLeapPrerequisiteTest::RunTest(const FString& Parameters)
 IMPLEMENT_COMPLEX_AUTOMATION_TEST(FProjectRLeapActionTest, "ProjectR.Combat.LeapStrike.ActionPhase", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 void FProjectRLeapActionTest::GetTests(TArray<FString>& Names, TArray<FString>& Commands) const
 {
-	const TArray<FString> Cases = {TEXT("LandSection"), TEXT("MissingSection"), TEXT("ActionFinishedBeforeLanding"), TEXT("HitWindowsDoNotDamage")};
+	const TArray<FString> Cases = {TEXT("LandSection"), TEXT("MissingSection"), TEXT("ActionFinishedBeforeLanding"), TEXT("HitWindowsDoNotDamage"), TEXT("HitWindowTrail")};
 	Names.Append(Cases); Commands.Append(Cases);
 }
 bool FProjectRLeapActionTest::RunTest(const FString& Parameters)
@@ -495,16 +496,37 @@ bool FProjectRLeapActionTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("Action finishing does not end airborne ability"), F.Leap->IsActive());
 	TestTrue(TEXT("Actually airborne"), F.Character->GetActorLocation().Z > 200.f);
 	TestEqual(TEXT("No damage at action phase completion"), FFixture::Health(Target), 100.f);
-	if (Parameters == TEXT("HitWindowsDoNotDamage"))
+	const bool bTrail = Parameters == TEXT("HitWindowTrail");
+	if (Parameters == TEXT("HitWindowsDoNotDamage") || bTrail)
 	{
 		// A target at the current position makes the negative notify check sensitive.
 		auto* AirTarget = F.Spawn(F.Character->GetActorLocation() + FVector(0.f, 100.f, 0.f));
 		Montage = NewObject<UAnimMontage>(F.Leap);
 		FindFProperty<FObjectPropertyBase>(F.Leap->GetClass(), TEXT("ActionPhaseMontage"))->SetObjectPropertyValue_InContainer(F.Leap, Montage);
 		auto* Notify = NewObject<UProjectRAnimNotifyState_HitWindow>(F.Leap);
+		auto* TrailProperty = FindFProperty<FObjectPropertyBase>(F.Leap->GetClass(), TEXT("ActiveTrail"));
+		if (bTrail && !TestNotNull(TEXT("ActiveTrail property"), TrailProperty)) { return false; }
+		auto InjectTrail = [&]()
+		{
+			auto* Trail = NewObject<UNiagaraComponent>(F.Character);
+			F.Character->AddInstanceComponent(Trail);
+			Trail->RegisterComponent();
+			TrailProperty->SetObjectPropertyValue_InContainer(F.Leap, Trail);
+		};
+		if (bTrail) { InjectTrail(); }
 		Notify->NotifyBegin(F.Character->GetMesh(), Montage, 0.1f, FAnimNotifyEventReference());
 		TestEqual(TEXT("Montage window cannot damage a nearby airborne target"), FFixture::Health(AirTarget), 100.f);
+		if (bTrail)
+		{
+			TestNull(TEXT("NotifyBegin clears previous trail"), TrailProperty->GetObjectPropertyValue_InContainer(F.Leap));
+			InjectTrail();
+		}
 		Notify->NotifyEnd(F.Character->GetMesh(), Montage, FAnimNotifyEventReference());
+		if (bTrail)
+		{
+			TestNull(TEXT("NotifyEnd clears current trail"), TrailProperty->GetObjectPropertyValue_InContainer(F.Leap));
+			TestEqual(TEXT("Window end does not damage nearby target"), FFixture::Health(AirTarget), 100.f);
+		}
 	}
 	AdvanceToLanding(F);
 	TestEqual(TEXT("Landing damages once"), FFixture::Health(Target), 85.f);

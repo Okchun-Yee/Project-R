@@ -18,6 +18,7 @@ void AProjectRCharacterBase::ReceiveHitFeedback(const FProjectRHitFeedbackRow& F
 {
 	HitFeedbackComponent->PlayFlash(Feedback.FlashColor, Feedback.FlashTime);
 	HitFeedbackComponent->PlaySpark(Feedback.SparkVfx.Get(), Feedback.SparkScale, Hit);
+	HitFeedbackComponent->PlaySpark(Feedback.ImpactVfx.Get(), Feedback.ImpactScale, Hit);
 	if (!AbilitySystemComponent->HasMatchingGameplayTag(ProjectRGameplayTags::Status_SuperArmor))
 	{
 		HitFeedbackComponent->StartHitStop(Feedback.HitStopTime);

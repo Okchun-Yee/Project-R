@@ -38,4 +38,11 @@ struct PROJECTR_API FProjectRHitFeedbackRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, meta=(ClampMin="0"))
 	float SparkScale = 1.f;
+
+	// Optional second effect played with the spark. Leave empty for none.
+	UPROPERTY(EditAnywhere)
+	TObjectPtr<UNiagaraSystem> ImpactVfx;
+
+	UPROPERTY(EditAnywhere, meta=(ClampMin="0"))
+	float ImpactScale = 1.f;
 };

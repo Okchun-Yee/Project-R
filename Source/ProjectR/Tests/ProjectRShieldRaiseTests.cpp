@@ -68,6 +68,8 @@ struct FFixture
 		Character->FinishSpawning(FTransform::Identity);
 		Character->GetCharacterMovement()->GravityScale = 0.f;
 		TestWorld.Get().SpawnActor<AAIController>()->Possess(Character);
+		// A mapless world never dispatches BeginPlay, and without it no component ticks.
+		if (!Character->HasActorBegunPlay()) { Character->DispatchBeginPlay(); }
 		ASC = CastChecked<UProjectRAbilitySystemComponent>(Character->GetAbilitySystemComponent());
 		Attributes = ASC->GetSetChecked<UProjectRAttributeSet>();
 		auto* Spec = ASC->FindAbilitySpecFromClass(UProjectRAbility_SkillGuard::StaticClass());
@@ -406,7 +408,8 @@ bool FProjectRShieldRaiseMontageTest::RunTest(const FString& Parameters)
 		else { AdvanceFrames(0.57f); }
 		TestFalse(TEXT("Ability ends despite long montage"), F.Guard->IsActive());
 		AdvanceFrames(Montage->BlendOut.GetBlendTime() + 0.1f);
-		TestFalse(TEXT("Remaining montage stopped with blend-out"), Anim->Montage_IsActive(Montage));
+		// Montage_IsActive turns false as soon as a stop is requested; the instance is removed only after the blend-out.
+		TestNull(TEXT("Remaining montage finished its blend-out"), Anim->GetInstanceForMontage(Montage));
 	}
 	TestFalse(TEXT("Guard ended"), F.Guard->IsActive());
 	TestFalse(TEXT("Armor removed"), F.ASC->HasMatchingGameplayTag(Status_SuperArmor));

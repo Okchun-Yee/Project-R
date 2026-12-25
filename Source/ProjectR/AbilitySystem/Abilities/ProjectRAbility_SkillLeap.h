@@ -19,9 +19,8 @@ protected:
 	virtual void OnActionPhaseFinished() override;
 	virtual void ResetRuntimeState() override;
 	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
-	// Only the landing applies damage, regardless of montage notifies.
-	virtual void OnHitWindowBegin() override {}
-	virtual void OnHitWindowEnd() override {}
+	// Range controls jump distance, so only size scales the slash.
+	virtual bool DoesRangeScaleTrail() const override { return false; }
 
 	UPROPERTY(EditDefaultsOnly, Category="Leap", meta=(ClampMin="0"))
 	float LeapHeight = 250.f;

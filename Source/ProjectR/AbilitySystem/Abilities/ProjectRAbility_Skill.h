@@ -28,6 +28,8 @@ protected:
 	bool bCastOnActivate = false;
 
 	void ApplyOnHitEffects(TConstArrayView<AActor*> DamagedActors);
+	// Skills whose Range measures travel distance return false.
+	virtual bool DoesRangeScaleTrail() const { return true; }
 	float GetTrailScale() const { return ActiveTrailScale; }
 	float GetEffectScale() const { return ActiveEffectScale; }
 	virtual void PlayCastVfx();

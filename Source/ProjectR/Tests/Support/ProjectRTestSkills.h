@@ -88,6 +88,7 @@ class UProjectRAbility_LeapVfx_Test : public UProjectRAbility_SkillLeap
 	GENERATED_BODY()
 public:
 	FProjectRSkillVfxRecord Vfx;
+	float TestTrailScale() const { return GetTrailScale(); }
 	float TestEffectScale() const { return GetEffectScale(); }
 	void TestStopCastVfx() { StopCastVfx(); }
 protected:

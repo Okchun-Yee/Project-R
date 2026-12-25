@@ -124,7 +124,7 @@ struct TFixture
 
 	FProjectRSkillRow& Row() { return *Table->FindRow<FProjectRSkillRow>(TEXT("Test"), TEXT("Test")); }
 
-	void Modifier(EProjectRSkillStat Stat)
+	void Modifier(EProjectRSkillStat Stat, float Percent = 1.f)
 	{
 		auto* Component = Character->FindComponentByClass<UProjectRSkillModifierComponent>();
 		if (!Component)
@@ -135,7 +135,7 @@ struct TFixture
 		}
 		FProjectRSkillModifier Modifier;
 		Modifier.TargetSkillID = TEXT("Test");
-		Modifier.Changes.Add({Stat, 0.f, 1.f});
+		Modifier.Changes.Add({Stat, 0.f, Percent});
 		Component->AddModifier(Modifier);
 	}
 
@@ -362,6 +362,26 @@ bool FProjectRSkillVfxLeapTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Impact never repeats at ability end"), F.Skill->Vfx.ImpactLocations.Num(), Expected);
 	// The callback captures locals; clear it before fixture teardown cancels abilities.
 	F.Skill->Vfx.OnImpact = nullptr;
+	return true;
+}
+
+IMPLEMENT_COMPLEX_AUTOMATION_TEST(FProjectRLeapTrailScaleTest, "ProjectR.Combat.SkillVfx.LeapTrailScale", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+void FProjectRLeapTrailScaleTest::GetTests(TArray<FString>& Names, TArray<FString>& Commands) const
+{
+	const TArray<FString> Cases = {TEXT("Range"), TEXT("Size"), TEXT("Both")};
+	Names.Append(Cases); Commands.Append(Cases);
+}
+bool FProjectRLeapTrailScaleTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectRSkillVfxTests;
+	TFixture<UProjectRAbility_LeapVfx_Test> F;
+	F.AddFloor();
+	const bool bSize = Parameters != TEXT("Range");
+	if (Parameters != TEXT("Size")) { F.Modifier(EProjectRSkillStat::Range); }
+	if (bSize) { F.Modifier(EProjectRSkillStat::SizeScale, 0.5f); }
+	F.Start();
+	TestEqual(TEXT("Leap cast confirmed"), F.Skill->Vfx.CastScales.Num(), 1);
+	TestEqual(TEXT("Only size scales the leap trail"), F.Skill->TestTrailScale(), bSize ? 1.5f : 1.f);
 	return true;
 }
 

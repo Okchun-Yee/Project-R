@@ -1,5 +1,5 @@
 ﻿SkillID,Damage,Cooldown,Range,Angle,SizeScale
 Knight_E,20,5,250,120,1.0
 Knight_W,0,10,0,0,1.0
-Knight_Q,15,8,400,0,1.0
+Knight_Q,15,8,650,0,1.0
 Knight_R,60,90,600,0,1.0

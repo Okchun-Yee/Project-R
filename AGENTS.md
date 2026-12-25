@@ -6,7 +6,7 @@
 > Rules created by the developer carry a date: `(User Decision: YYYY-MM-DD)`.
 > Tool behavior verified on this machine carries `(verified YYYY-MM-DD, <tool> <version>)`.
 
-Status: v0.8 (2026-12-22). Sections marked `TBD` are intentionally empty until decided.
+Status: v0.10 (2026-12-25). Sections marked `TBD` are intentionally empty until decided.
 Sections are tagged **[Common]** (everyone) or **[Codex only]** (the implementer sub-agent).
 
 ---
@@ -48,7 +48,7 @@ Sections are tagged **[Common]** (everyone) or **[Codex only]** (the implementer
 ### 3-1. Protected paths
 | Path | Rule |
 |---|---|
-| `Content/**`, `*.uasset`, `*.umap` | Agents never modify. |
+| `Content/**`, `*.uasset`, `*.umap` | Agents never modify. Only exception: materials and Niagara systems edited by Claude under the conditions in §9 (User Decision: 2026-12-25). |
 | `Config/**`, `*.uproject`, `*.Build.cs`, `*.Target.cs`, `Plugins/**` | Modify only when the task file explicitly lists the file. The changelist description must state what changed. |
 | Harness files (§1 root harness files and local-only files) | Agents never modify unless the developer asks for a harness change in the current session. |
 
@@ -138,10 +138,12 @@ Only **one** delegated task is open at a time, because `--resume-last` continues
 - Every `call_tool` passes through the PreToolUse hook `.claude/hooks/unreal-mcp-guard.ps1`. The hook is an **allowlist**: toolsets that match no pattern in `.claude/hooks/unreal-mcp-allowlist.json` are denied, and input it cannot parse is denied. Patterns are case-insensitive wildcards matched against `toolset_name` exactly as `list_toolsets` prints it.
 - Claude Code runs the hook command through Git Bash. The command wraps PowerShell so that any exit code other than 0 becomes a deny (fail-closed). Do not change the hook command without re-testing a denied call. (verified 2026-12-03, Claude Code on Windows)
 - `ProgrammaticToolset.execute_tool_script` is always denied, because it can call other tools and bypass per-tool rules. (User Decision: 2026-12-03)
-- Enabled toolsets (User Decision: 2026-12-03): EditorToolset, AutomationTest, StateTree, AIModule, GameplayTags, UMG, AIAssistant, ConfigSettings (read-only: `Get*`, `List*`), NiagaraToolsets (read-only, 2026-12-22). `ProjectR.uproject` enables only these toolset plugins. Add others (for example Niagara, animation, PCG) only by a developer decision that updates both the `.uproject` and the allowlist file.
+- Enabled toolsets (User Decision: 2026-12-03): EditorToolset, AutomationTest, StateTree, AIModule, GameplayTags, UMG, AIAssistant, ConfigSettings (read-only: `Get*`, `List*`), NiagaraToolsets (read-only 2026-12-22, system editing 2026-12-25). `ProjectR.uproject` enables only these toolset plugins. Add others (for example Niagara, animation, PCG) only by a developer decision that updates both the `.uproject` and the allowlist file.
 - The engine lists `FabToolset` and `ToolsetRegistry.AgentSkillToolset` regardless of the project plugin list. (verified 2026-12-03, UE 5.8.4) `AgentSkillToolset` is not on the allowlist and stays denied.
 - `FabToolset` is read-only: `SearchFab*` and `GetFab*` (marketplace, sellers, the developer's library, listing details). `InstallFabListing` and `FabSignIn` stay denied; the developer signs in and installs assets. (User Decision: 2026-12-19)
-- `NiagaraToolsets` (Experimental engine plugin) is enabled read-only, so Claude can inspect Niagara systems and tell the developer exactly what to change: `NiagaraToolset_System` `Get*`, `NiagaraToolset_Assets` `Get*`/`Find*`, `NiagaraToolset_Info` `UEnum_Info`, `NiagaraToolset_Component` `Get*`. Every `Set*`/`Add*`/`Remove*`/`Create*`/`ApplyStackIssueFix` call and the whole `NiagaraToolset_Blueprint` stay denied; §3-1 still forbids agents from changing Niagara assets. (User Decision: 2026-12-22)
+- `NiagaraToolsets` (Experimental engine plugin) is enabled read-only, so Claude can inspect Niagara systems and tell the developer exactly what to change: `NiagaraToolset_System` `Get*`, `NiagaraToolset_Assets` `Get*`/`Find*`, `NiagaraToolset_Info` `UEnum_Info`, `NiagaraToolset_Component` `Get*`. `Create*`, `ApplyStackIssueFix` and the whole `NiagaraToolset_Blueprint` stay denied. System editing is covered by the next item. (User Decision: 2026-12-22)
+- Material and Niagara edits: Claude may create and edit materials and material instances in `Content/ProjectR/Material/`, and edit Niagara systems in `Content/ProjectR/Vfx/` (`NiagaraToolset_System` `Set*`, `Add*`, `Remove*`). Conditions: never pack originals (duplicate them into the project folder first); only work the developer asked for or approved in the current session; for an existing asset, the developer has saved it and closed its editor first; Claude reads the result back and reports what changed. Claude never saves: the developer checks the result, then saves or discards it. All other assets stay protected (§3-1). (User Decision: 2026-12-25)
+- `NiagaraToolset_System` `GetStackIssues` is always denied. On a system that is open in the Niagara editor it resets the compile-for-edit flag, and the next save crashes the editor. (verified 2026-12-25, UE 5.8.4)
 - If the hook denies a call, do not retry it through another toolset or tool. Report it.
 
 ## 10. Review Blind Spots [Common]

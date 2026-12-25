@@ -1,5 +1,5 @@
 {
-  "_comment": "Allowlist for mcp__unreal-mcp__call_tool (AGENTS.md section 9). Entries are case-insensitive wildcard patterns matched against toolset_name exactly as list_toolsets prints it. deniedTools are matched against '<toolset>.<tool>' and win over everything. Edit only by developer decision.",
+  "_comment": "Allowlist for mcp__unreal-mcp__call_tool (AGENTS.md section 9). Entries are case-insensitive wildcard patterns matched against toolset_name exactly as list_toolsets prints it. deniedTools are matched against '<toolset>.<tool>' and win over everything. readOnlyToolsets lists the only tools allowed per toolset; NiagaraToolset_System also has its edit tools (AGENTS.md section 9). Edit only by developer decision.",
   "allowedToolsets": [
     "EditorToolset.*",
     "editor_toolset.toolsets.*",
@@ -20,7 +20,10 @@
       "GetFab*"
     ],
     "*NiagaraToolset_System": [
-      "Get*"
+      "Get*",
+      "Set*",
+      "Add*",
+      "Remove*"
     ],
     "*NiagaraToolset_Assets": [
       "Get*",
@@ -34,6 +37,7 @@
     ]
   },
   "deniedTools": [
-    "*ProgrammaticToolset*"
+    "*ProgrammaticToolset*",
+    "*NiagaraToolset_System.GetStackIssues"
   ]
 }

@@ -19,6 +19,7 @@
 #include "Misc/OutputDevice.h"
 #include "Misc/OutputDeviceRedirector.h"
 #include "Misc/Paths.h"
+#include "Misc/ScopeExit.h"
 #include "NiagaraSystem.h"
 #include "ProjectRGameplayTags.h"
 #include "Sound/SoundCue.h"
@@ -30,6 +31,9 @@
 namespace ProjectRHitFeedbackGradeTests
 {
 using namespace ProjectRGameplayTags;
+
+constexpr const TCHAR* SparkPath = TEXT("/Game/ProjectR/Vfx/NS_HitSpark.NS_HitSpark");
+constexpr const TCHAR* ImpactPath = TEXT("/Game/ProjectR/Vfx/NS_HitImpact_Basic.NS_HitImpact_Basic");
 
 FProjectRHitFeedbackRow MakeRow(float Stop, float Flash, const FLinearColor& Color, float Scale)
 {
@@ -45,6 +49,9 @@ struct FFeedbackLogs : FOutputDevice
 {
 	std::atomic<int32> Warnings{0};
 	std::atomic<int32> Plays{0};
+	std::atomic<int32> SparkLines{0};
+	std::atomic<int32> Sparks{0};
+	std::atomic<int32> Impacts{0};
 	FFeedbackLogs() { GLog->Flush(); GLog->AddOutputDevice(this); }
 	~FFeedbackLogs() { GLog->Flush(); GLog->RemoveOutputDevice(this); }
 	int32 WarningCount() const { GLog->Flush(); return Warnings.load(); }
@@ -56,6 +63,12 @@ struct FFeedbackLogs : FOutputDevice
 			// The automation framework lowers expected warnings to Verbose, so match the text instead.
 			if (FCString::Strstr(Message, TEXT("Hit feedback on"))) { ++Warnings; }
 			if (Verbosity == ELogVerbosity::Log) { ++Plays; }
+			if (Verbosity == ELogVerbosity::Verbose && FCString::Strncmp(Message, TEXT("Spark on "), 9) == 0)
+			{
+				++SparkLines;
+				if (FCString::Strstr(Message, TEXT(": system NS_HitSpark,"))) { ++Sparks; }
+				if (FCString::Strstr(Message, TEXT(": system NS_HitImpact_Basic,"))) { ++Impacts; }
+			}
 		}
 	}
 };
@@ -150,6 +163,8 @@ void CheckRow(FAutomationTestBase& Test, const FProjectRHitFeedbackRow& Actual, 
 	Test.TestEqual(TEXT("Spark scale"), Actual.SparkScale, Expected.SparkScale);
 	Test.TestTrue(TEXT("Hit sound matches row"), Actual.HitSound == Expected.HitSound);
 	Test.TestTrue(TEXT("Spark system matches row"), Actual.SparkVfx == Expected.SparkVfx);
+	Test.TestTrue(TEXT("Impact system matches row"), Actual.ImpactVfx == Expected.ImpactVfx);
+	Test.TestEqual(TEXT("Impact scale"), Actual.ImpactScale, Expected.ImpactScale);
 }
 }
 
@@ -390,6 +405,39 @@ bool FProjectRHitFeedbackDirectDamageTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectRHitFeedbackImpactTest, "ProjectR.Combat.HitFeedbackGrade.Impact", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectRHitFeedbackImpactTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectRHitFeedbackGradeTests;
+	FFixture F;
+	AProjectRTestEnemy& Target = F.SpawnEnemy();
+	FProjectRHitFeedbackRow Row;
+	Row.SparkVfx = LoadObject<UNiagaraSystem>(nullptr, SparkPath);
+	UNiagaraSystem* Impact = LoadObject<UNiagaraSystem>(nullptr, ImpactPath);
+	if (!TestNotNull(TEXT("Spark loads"), Row.SparkVfx.Get()) || !TestNotNull(TEXT("Impact loads"), Impact)) { return false; }
+
+	const auto PreviousVerbosity = LogProjectRFeedback.GetVerbosity();
+	ON_SCOPE_EXIT { LogProjectRFeedback.SetVerbosity(PreviousVerbosity); };
+	LogProjectRFeedback.SetVerbosity(ELogVerbosity::Verbose);
+	auto CheckHit = [&](const TCHAR* Case, int32 ExpectedImpacts)
+	{
+		FFeedbackLogs Logs;
+		Target.ReceiveHitFeedback(Row, &F.Attacker, FHitResult());
+		GLog->Flush();
+		TestEqual(FString::Printf(TEXT("%s: total effects"), Case), Logs.SparkLines.load(), 1 + ExpectedImpacts);
+		TestEqual(FString::Printf(TEXT("%s: spark count"), Case), Logs.Sparks.load(), 1);
+		TestEqual(FString::Printf(TEXT("%s: impact count"), Case), Logs.Impacts.load(), ExpectedImpacts);
+	};
+
+	CheckHit(TEXT("Spark only"), 0);
+	Row.ImpactVfx = Impact;
+	CheckHit(TEXT("Spark and impact"), 1);
+	Target.GetAbilitySystemComponent()->AddLooseGameplayTag(Status_SuperArmor);
+	TestTrue(TEXT("Target has super armor"), Target.GetAbilitySystemComponent()->HasMatchingGameplayTag(Status_SuperArmor));
+	CheckHit(TEXT("Super armor"), 1);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectRHitFeedbackCsvTest, "ProjectR.Combat.HitFeedbackGrade.CsvImport", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FProjectRHitFeedbackCsvTest::RunTest(const FString& Parameters)
 {
@@ -423,10 +471,21 @@ bool FProjectRHitFeedbackCsvTest::RunTest(const FString& Parameters)
 				Expected.HitSound = LoadObject<USoundCue>(nullptr, TEXT("/Game/ProjectR/Sounds/Combat/Cues/SC_PlayerHit_Light.SC_PlayerHit_Light"));
 				TestNotNull(TEXT("Required player hit cue loads"), Expected.HitSound.Get());
 			}
-			Expected.SparkVfx = LoadObject<UNiagaraSystem>(nullptr, TEXT("/Game/ProjectR/Vfx/NS_HitSpark.NS_HitSpark"));
+			Expected.SparkVfx = LoadObject<UNiagaraSystem>(nullptr, SparkPath);
 			TestNotNull(TEXT("Required spark asset loads"), Expected.SparkVfx.Get());
+			if (Names[Index] == TEXT("Heavy") || Names[Index] == TEXT("Ultimate"))
+			{
+				Expected.ImpactVfx = LoadObject<UNiagaraSystem>(nullptr, ImpactPath);
+				Expected.ImpactScale = Names[Index] == TEXT("Ultimate") ? 1.5f : 1.f;
+				TestNotNull(TEXT("Required impact asset loads"), Expected.ImpactVfx.Get());
+				TestEqual(TEXT("CSV impact asset path"), GetPathNameSafe(Row->ImpactVfx.Get()), FString(ImpactPath));
+			}
+			else
+			{
+				TestNull(TEXT("Grade has no impact system"), Row->ImpactVfx.Get());
+			}
 			CheckRow(*this, *Row, Expected);
-			TestEqual(TEXT("CSV spark asset path"), GetPathNameSafe(Row->SparkVfx.Get()), FString(TEXT("/Game/ProjectR/Vfx/NS_HitSpark.NS_HitSpark")));
+			TestEqual(TEXT("CSV spark asset path"), GetPathNameSafe(Row->SparkVfx.Get()), FString(SparkPath));
 		}
 	}
 	return true;

@@ -81,7 +81,7 @@ Report findings to the developer in Korean, grouped as **Block** / **Fix request
 
 - Discover before calling: `list_toolsets`, then `describe_toolset`, then `call_tool`.
 - Allowed toolsets are in `.claude/hooks/unreal-mcp-allowlist.json`. If the hook denies a call, report it; do not look for another route.
-- Save or shelve nothing on behalf of the developer. Asset changes are out of scope for agents (AGENTS.md §3-1).
+- Save or shelve nothing on behalf of the developer. Asset changes are out of scope for agents (AGENTS.md §3-1), except material and Niagara edits under the conditions in AGENTS.md §9.
 
 ## 6. Task File Template
 
