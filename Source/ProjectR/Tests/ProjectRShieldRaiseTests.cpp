@@ -133,7 +133,7 @@ struct FFixture
 IMPLEMENT_COMPLEX_AUTOMATION_TEST(FProjectRShieldRaiseLifetimeTest, "ProjectR.Combat.ShieldRaise.Lifetime", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 void FProjectRShieldRaiseLifetimeTest::GetTests(TArray<FString>& Names, TArray<FString>& Commands) const
 {
-	const TArray<FString> Cases = {TEXT("Alone"), TEXT("Steadfast"), TEXT("CustomDuration"), TEXT("MontageWithoutAnimInstance")};
+	const TArray<FString> Cases = {TEXT("Alone"), TEXT("Steadfast"), TEXT("CustomDuration"), TEXT("MontageWithoutAnimInstance"), TEXT("NoLocation")};
 	Names.Append(Cases);
 	Commands.Append(Cases);
 }
@@ -158,16 +158,22 @@ bool FProjectRShieldRaiseLifetimeTest::RunTest(const FString& Parameters)
 	F.Character->SetActorRotation(FRotator(0.f, 37.f, 0.f));
 	FGameplayEventData Payload;
 	Payload.EventTag = Event_Input_Skill_W;
-	auto* Location = new FGameplayAbilityTargetData_LocationInfo();
-	Location->TargetLocation.LocationType = EGameplayAbilityTargetingLocationType::LiteralTransform;
-	Location->TargetLocation.LiteralTransform.SetLocation(FVector(-500.f, 0.f, 0.f));
-	Payload.TargetData.Add(Location);
+	const bool bHasLocation = Parameters != TEXT("NoLocation");
+	if (bHasLocation)
+	{
+		auto* Location = new FGameplayAbilityTargetData_LocationInfo();
+		Location->TargetLocation.LocationType = EGameplayAbilityTargetingLocationType::LiteralTransform;
+		Location->TargetLocation.LiteralTransform.SetLocation(F.Character->GetActorLocation() + FVector(0.f, 500.f, 100.f));
+		Payload.TargetData.Add(Location);
+	}
 	const float StartTime = F.TestWorld.Get().GetTimeSeconds();
 	TestEqual(TEXT("W activates"), F.ASC->HandleGameplayEvent(Payload.EventTag, &Payload), 1);
 	TestTrue(TEXT("Confirms immediately"), F.Guard->WasCommittedThisActivation());
 	TestFalse(TEXT("Never adds aiming, even transiently"), bEverAiming);
 	F.ASC->RegisterGameplayTagEvent(State_Aiming, EGameplayTagEventType::NewOrRemoved).Remove(AimDelegate);
-	TestTrue(TEXT("Self cast keeps facing"), FMath::IsNearlyEqual(F.Character->GetActorRotation().Yaw, 37.f));
+	TestTrue(TEXT("Guard active on W press"), F.Guard->IsActive());
+	TestTrue(bHasLocation ? TEXT("Faces cursor on W press") : TEXT("Keeps facing without a location"),
+		F.Character->GetActorRotation().Equals(FRotator(0.f, bHasLocation ? 90.f : 37.f, 0.f)));
 	TestTrue(TEXT("Casting"), F.ASC->HasMatchingGameplayTag(State_Casting));
 	TestTrue(TEXT("Movement blocked"), F.ASC->HasMatchingGameplayTag(Block_Move));
 	TestTrue(TEXT("Cooldown starts at activation"), F.ASC->HasMatchingGameplayTag(Cooldown_Skill_W));

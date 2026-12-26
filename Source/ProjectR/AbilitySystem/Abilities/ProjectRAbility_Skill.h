@@ -8,6 +8,8 @@
 
 class UNiagaraSystem;
 class UNiagaraComponent;
+class USoundBase;
+class UAudioComponent;
 
 UCLASS(Abstract)
 class PROJECTR_API UProjectRAbility_Skill : public UProjectRGameplayAbility
@@ -34,6 +36,8 @@ protected:
 	float GetEffectScale() const { return ActiveEffectScale; }
 	virtual void PlayCastVfx();
 	virtual void StopCastVfx();
+	virtual void PlayCastSound();
+	virtual void StopCastSound();
 	virtual void PlayImpactVfx(const FVector& Location, const FRotator& Rotation);
 	virtual void OnHitWindowBegin() override;
 	virtual void OnHitWindowEnd() override;
@@ -69,6 +73,12 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category="VFX")
 	FRotator ImpactVfxRotationOffset = FRotator::ZeroRotator;
 
+	// A montage Play Sound notify leaves no component for us to stop on cancellation.
+	UPROPERTY(EditDefaultsOnly, Category="Sound")
+	TObjectPtr<USoundBase> CastSound;
+	UPROPERTY(EditDefaultsOnly, Category="Sound", meta=(ClampMin="0.0"))
+	float CastSoundFadeOut = 0.1f;
+
 	virtual float GetCooldownDuration() const override;
 	const FProjectRSkillRow* GetActiveValues() const { return ActiveValues.IsSet() ? &ActiveValues.GetValue() : nullptr; }
 
@@ -99,6 +109,8 @@ private:
 	TObjectPtr<UNiagaraComponent> ActiveTrail;
 	UPROPERTY(Transient)
 	TObjectPtr<UNiagaraComponent> ActiveCastVfx;
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> ActiveCastSound;
 	float ActiveTrailScale = 1.f;
 	float ActiveEffectScale = 1.f;
 	bool bCastSocketWarningLogged = false;

@@ -6,6 +6,7 @@
 #include "GameplayEffect.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_SkillCharge.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_SkillLeap.h"
+#include "AbilitySystem/Abilities/ProjectRAbility_SkillGuard.h"
 #include "ProjectRTestSkills.generated.h"
 
 // Exist for automation tests only because the skill base class is abstract.
@@ -97,4 +98,29 @@ protected:
 	virtual void PlayCastVfx() override;
 	virtual void StopCastVfx() override;
 	virtual void PlayImpactVfx(const FVector& Location, const FRotator& Rotation) override;
+};
+
+UCLASS(NotBlueprintable, Transient)
+class UProjectRAbility_CastSound_Test : public UProjectRAbility_Skill
+{
+	GENERATED_BODY()
+public:
+	int32 PlayCalls = 0;
+	int32 StopCalls = 0;
+	void TestStopCastSound() { StopCastSound(); }
+protected:
+	virtual void PlayCastSound() override;
+	virtual void StopCastSound() override;
+};
+
+UCLASS(NotBlueprintable, Transient)
+class UProjectRAbility_GuardCastSound_Test : public UProjectRAbility_SkillGuard
+{
+	GENERATED_BODY()
+public:
+	int32 PlayCalls = 0;
+	int32 StopCalls = 0;
+protected:
+	virtual void PlayCastSound() override;
+	virtual void StopCastSound() override;
 };

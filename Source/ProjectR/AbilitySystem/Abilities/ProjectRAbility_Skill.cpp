@@ -4,6 +4,9 @@
 #include "ProjectRGameplayTags.h"
 #include "AbilitySystem/ProjectRSkillModifierComponent.h"
 #include "AbilitySystemGlobals.h"
+#include "Components/AudioComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/Character.h"
 #include "NiagaraComponent.h"
@@ -27,7 +30,7 @@ void UProjectRAbility_Skill::ActivateAbility(const FGameplayAbilitySpecHandle Ha
 	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
 	if (bCastOnActivate)
 	{
-		ConfirmCast(nullptr);
+		ConfirmCast(TriggerEventData);
 		return;
 	}
 	bAiming = true;
@@ -44,6 +47,7 @@ void UProjectRAbility_Skill::ResetRuntimeState()
 {
 	StopTrail();
 	StopCastVfx();
+	StopCastSound();
 	Super::ResetRuntimeState();
 	ActiveValues.Reset();
 	ActiveOnHitEffects.Reset();
@@ -110,6 +114,7 @@ void UProjectRAbility_Skill::ConfirmCast(const FGameplayEventData* Payload)
 	if (IsActive())
 	{
 		PlayCastVfx();
+		if (IsActive()) { PlayCastSound(); }
 		if (IsActive()) { StartCastActionPhase(); }
 	}
 }
@@ -245,6 +250,7 @@ void UProjectRAbility_Skill::EndAbility(const FGameplayAbilitySpecHandle Handle,
 	{
 		StopTrail();
 		StopCastVfx();
+		StopCastSound();
 	}
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
@@ -284,6 +290,35 @@ void UProjectRAbility_Skill::StopCastVfx()
 		ActiveCastVfx->Deactivate();
 	}
 	ActiveCastVfx = nullptr;
+}
+
+void UProjectRAbility_Skill::PlayCastSound()
+{
+	StopCastSound();
+	if (!CastSound) { return; }
+
+	AActor* Avatar = GetAvatarActorFromActorInfo();
+	USceneComponent* Root = Avatar ? Avatar->GetRootComponent() : nullptr;
+	if (!Root) { return; }
+
+	ActiveCastSound = UGameplayStatics::SpawnSoundAttached(CastSound, Root, NAME_None, FVector::ZeroVector,
+		FRotator::ZeroRotator, EAttachLocation::KeepRelativeOffset, /*bStopWhenAttachedToDestroyed=*/true);
+}
+
+void UProjectRAbility_Skill::StopCastSound()
+{
+	if (IsValid(ActiveCastSound))
+	{
+		if (CastSoundFadeOut > 0.f)
+		{
+			ActiveCastSound->FadeOut(CastSoundFadeOut, 0.f);
+		}
+		else
+		{
+			ActiveCastSound->Stop();
+		}
+	}
+	ActiveCastSound = nullptr;
 }
 
 void UProjectRAbility_Skill::PlayImpactVfx(const FVector& Location, const FRotator& Rotation)

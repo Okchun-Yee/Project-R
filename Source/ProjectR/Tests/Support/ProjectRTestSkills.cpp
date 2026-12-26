@@ -120,3 +120,27 @@ void UProjectRAbility_LeapVfx_Test::PlayImpactVfx(const FVector& Location, const
 	if (Vfx.OnImpact) { Vfx.OnImpact(); }
 	Super::PlayImpactVfx(Location, Rotation);
 }
+
+void UProjectRAbility_CastSound_Test::PlayCastSound()
+{
+	++PlayCalls;
+	Super::PlayCastSound();
+}
+
+void UProjectRAbility_CastSound_Test::StopCastSound()
+{
+	++StopCalls;
+	Super::StopCastSound();
+}
+
+void UProjectRAbility_GuardCastSound_Test::PlayCastSound()
+{
+	++PlayCalls;
+	Super::PlayCastSound();
+}
+
+void UProjectRAbility_GuardCastSound_Test::StopCastSound()
+{
+	++StopCalls;
+	Super::StopCastSound();
+}

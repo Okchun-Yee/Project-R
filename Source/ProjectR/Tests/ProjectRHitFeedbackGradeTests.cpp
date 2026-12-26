@@ -466,6 +466,16 @@ bool FProjectRHitFeedbackCsvTest::RunTest(const FString& Parameters)
 				Expected.HitSound = LoadObject<USoundCue>(nullptr, TEXT("/Game/ProjectR/Sounds/Combat/Cues/SC_Hit_Light.SC_Hit_Light"));
 				TestNotNull(TEXT("Required light hit cue loads"), Expected.HitSound.Get());
 			}
+			else if (Names[Index] == TEXT("Heavy"))
+			{
+				Expected.HitSound = LoadObject<USoundCue>(nullptr, TEXT("/Game/ProjectR/Sounds/Combat/Cues/SC_Hit_Heavy.SC_Hit_Heavy"));
+				TestNotNull(TEXT("Required heavy hit cue loads"), Expected.HitSound.Get());
+			}
+			else if (Names[Index] == TEXT("Ultimate"))
+			{
+				Expected.HitSound = LoadObject<USoundCue>(nullptr, TEXT("/Game/ProjectR/Sounds/Combat/Cues/SC_Hit_Ultimate.SC_Hit_Ultimate"));
+				TestNotNull(TEXT("Required ultimate hit cue loads"), Expected.HitSound.Get());
+			}
 			else if (Names[Index] == ProjectRHitFeedback::EnemyLight)
 			{
 				Expected.HitSound = LoadObject<USoundCue>(nullptr, TEXT("/Game/ProjectR/Sounds/Combat/Cues/SC_PlayerHit_Light.SC_PlayerHit_Light"));
