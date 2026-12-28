@@ -44,6 +44,7 @@ protected:
 	FGenericTeamId TeamId = FGenericTeamId::NoTeam;
 
 	virtual float GetInitialMaxHealth() const;
+	virtual const UProjectRAbilitySet* GetStartupAbilitySet() const;
 	virtual void HandleDamaged(float Damage, bool bExtraDamage);
 	void HandleDamageApplied(float Damage, bool bExtraDamage);
 	bool SendHitReactEvent(float Damage);

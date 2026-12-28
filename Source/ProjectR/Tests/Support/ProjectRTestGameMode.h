@@ -12,8 +12,11 @@ class AProjectRTestGameMode : public AProjectRGameMode
 
 public:
 	AProjectRTestGameMode();
+	int32 OpenCharacterLevelCalls = 0;
+	FString LastCharacterOptions;
 	int32 EndGameCalls = 0;
 
 protected:
+	virtual void OpenCharacterLevel(const FString& Options) override;
 	virtual void EndGame() override;
 };

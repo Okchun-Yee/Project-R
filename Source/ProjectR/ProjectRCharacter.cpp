@@ -3,6 +3,8 @@
 #include "ProjectRCharacter.h"
 #include "ProjectR.h"
 #include "ProjectRGameMode.h"
+#include "ProjectRCharacterData.h"
+#include "Components/StaticMeshComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -74,6 +76,64 @@ AProjectRCharacter::AProjectRCharacter()
 	PrimaryActorTick.bStartWithTickEnabled = true;
 }
 
+void AProjectRCharacter::SetCharacterData(const UProjectRCharacterData* InData)
+{
+	if (IsActorInitialized())
+	{
+		UE_LOG(LogProjectR, Warning, TEXT("Ignoring SetCharacterData after initialization on %s"), *GetName());
+		return;
+	}
+	CharacterData = InData;
+}
+
+void AProjectRCharacter::PostInitializeComponents()
+{
+	Super::PostInitializeComponents();
+	if (!CharacterData) { return; }
+
+	// Blueprint construction has finished, and re-possession won't multiply the speed again.
+	GetCharacterMovement()->MaxWalkSpeed *= CharacterData->MoveSpeedRate;
+	USkeletalMeshComponent* Body = GetMesh();
+	if (CharacterData->Mesh)
+	{
+		Body->SetSkeletalMesh(CharacterData->Mesh);
+	}
+	else
+	{
+		UE_LOG(LogProjectR, Warning, TEXT("Missing character mesh on %s, keeping Blueprint mesh"), *GetNameSafe(CharacterData.Get()));
+	}
+	if (CharacterData->AnimClass)
+	{
+		Body->SetAnimInstanceClass(CharacterData->AnimClass);
+	}
+	else
+	{
+		UE_LOG(LogProjectR, Warning, TEXT("Missing character anim class on %s, keeping Blueprint anim class"), *GetNameSafe(CharacterData.Get()));
+	}
+
+	for (const FProjectRCharacterWeapon& Entry : CharacterData->Weapons)
+	{
+		if (!Entry.Mesh)
+		{
+			UE_LOG(LogProjectR, Warning, TEXT("Skipping weapon with no mesh on %s at %s"), *GetName(), *Entry.Socket.ToString());
+			continue;
+		}
+		// DoesSocketExist also accepts bones, which lack the authored socket scale.
+		if (!Body->GetSkeletalMeshAsset() || !Body->GetSocketByName(Entry.Socket))
+		{
+			UE_LOG(LogProjectR, Warning, TEXT("Skipping weapon on %s, missing socket %s"), *GetName(), *Entry.Socket.ToString());
+			continue;
+		}
+		UStaticMeshComponent* Weapon = NewObject<UStaticMeshComponent>(this);
+		Weapon->SetStaticMesh(Entry.Mesh);
+		Weapon->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Weapon->SetGenerateOverlapEvents(false);
+		Weapon->SetupAttachment(Body, Entry.Socket);
+		Weapon->SetRelativeTransform(Entry.RelativeTransform);
+		Weapon->RegisterComponent();
+	}
+}
+
 void AProjectRCharacter::BeginPlay()
 {
 	Super::BeginPlay();
@@ -98,14 +158,24 @@ void AProjectRCharacter::AddZoomInput(float AxisValue)
 	TargetZoomLength = FMath::Clamp(TargetZoomLength - AxisValue * ZoomStep, MinZoomLength, MaxZoomLength);
 }
 
+const UProjectRAbilitySet* AProjectRCharacter::GetStartupAbilitySet() const
+{
+	return CharacterData ? CharacterData->AbilitySet.Get() : Super::GetStartupAbilitySet();
+}
+
+UAnimMontage* AProjectRCharacter::GetDeathMontage() const
+{
+	return CharacterData ? CharacterData->DeathMontage.Get() : DeathMontage.Get();
+}
+
 float AProjectRCharacter::GetInitialMaxHealth() const
 {
 	// The base calls this only on the first possession, as with enemy setup.
-	if (!DeathMontage)
+	if (!GetDeathMontage())
 	{
 		UE_LOG(LogProjectR, Warning, TEXT("Missing player death montage on %s"), *GetName());
 	}
-	return Super::GetInitialMaxHealth();
+	return CharacterData ? CharacterData->MaxHealth : Super::GetInitialMaxHealth();
 }
 
 void AProjectRCharacter::HandleDeath()
@@ -116,7 +186,8 @@ void AProjectRCharacter::HandleDeath()
 	{
 		AnimInstance->Montage_Stop(0.f);
 	}
-	const float DeathAnimDuration = DeathMontage ? PlayAnimMontage(DeathMontage) : 0.f;
+	UAnimMontage* Montage = GetDeathMontage();
+	const float DeathAnimDuration = Montage ? PlayAnimMontage(Montage) : 0.f;
 	if (AProjectRGameMode* GameMode = GetWorld()->GetAuthGameMode<AProjectRGameMode>())
 	{
 		GameMode->HandlePlayerDeath(this, DeathAnimDuration);

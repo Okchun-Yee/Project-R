@@ -8,6 +8,7 @@
 
 class UAnimMontage;
 class UCameraComponent;
+class UProjectRCharacterData;
 class USpringArmComponent;
 class UProjectRActionStateViewComponent;
 class UProjectRMoveCommandComponent;
@@ -22,6 +23,9 @@ class AProjectRCharacter : public AProjectRCharacterBase
 	GENERATED_BODY()
 
 private:
+
+	UPROPERTY(Transient)
+	TObjectPtr<const UProjectRCharacterData> CharacterData;
 
 	UPROPERTY(VisibleAnywhere, Category="Abilities")
 	TObjectPtr<UProjectRActionStateViewComponent> ActionStateViewComponent;
@@ -60,6 +64,8 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category="Feedback")
 	TObjectPtr<UAnimMontage> DeathMontage;
 
+	virtual void PostInitializeComponents() override;
+	virtual const UProjectRAbilitySet* GetStartupAbilitySet() const override;
 	virtual float GetInitialMaxHealth() const override;
 	virtual void HandleDeath() override;
 
@@ -67,6 +73,10 @@ public:
 
 	/** Constructor */
 	AProjectRCharacter();
+
+	void SetCharacterData(const UProjectRCharacterData* InData);
+	const UProjectRCharacterData* GetCharacterData() const { return CharacterData.Get(); }
+	UAnimMontage* GetDeathMontage() const;
 
 	/** Initialization */
 	virtual void BeginPlay() override;

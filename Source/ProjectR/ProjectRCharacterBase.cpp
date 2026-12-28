@@ -59,9 +59,9 @@ void AProjectRCharacterBase::PossessedBy(AController* NewController)
 	int32 GrantedAbilities = 0;
 	if (!bStartupAbilitiesGranted)
 	{
-		if (StartupAbilitySet)
+		if (const UProjectRAbilitySet* Set = GetStartupAbilitySet())
 		{
-			GrantedAbilities = StartupAbilitySet->GiveToAbilitySystem(*AbilitySystemComponent);
+			GrantedAbilities = Set->GiveToAbilitySystem(*AbilitySystemComponent);
 		}
 		else
 		{
@@ -71,6 +71,11 @@ void AProjectRCharacterBase::PossessedBy(AController* NewController)
 	}
 
 	UE_LOG(LogProjectRAbility, Log, TEXT("ASC initialized on %s, granted %d abilities"), *GetName(), GrantedAbilities);
+}
+
+const UProjectRAbilitySet* AProjectRCharacterBase::GetStartupAbilitySet() const
+{
+	return StartupAbilitySet.Get();
 }
 
 float AProjectRCharacterBase::GetInitialMaxHealth() const

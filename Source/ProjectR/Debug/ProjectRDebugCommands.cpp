@@ -14,10 +14,33 @@
 #include "HAL/IConsoleManager.h"
 #include "Containers/UnrealString.h"
 #include "ProjectR.h"
+#include "ProjectRGameMode.h"
 #include "ProjectRGameplayTags.h"
 
 namespace ProjectRDebugCommands
 {
+void SwitchCharacter(const TArray<FString>& Args, UWorld* World)
+{
+	if (!World)
+	{
+		UE_LOG(LogProjectR, Warning, TEXT("ProjectR.Character: no world"));
+		return;
+	}
+	auto* Mode = World->GetAuthGameMode<AProjectRGameMode>();
+	if (!Mode)
+	{
+		UE_LOG(LogProjectR, Warning, TEXT("ProjectR.Character: no ProjectR game mode"));
+		return;
+	}
+	if (Args.Num() != 1)
+	{
+		UE_LOG(LogProjectR, Warning, TEXT("Usage: ProjectR.Character <CharacterID>. Available IDs: %s"),
+			*Mode->GetAvailableCharacterIDs());
+		return;
+	}
+	Mode->RestartWithCharacter(FName(*Args[0]));
+}
+
 void DamagePlayer(const TArray<FString>& Args, UWorld* World)
 {
 	float Amount = 10.f;
@@ -144,6 +167,10 @@ FAutoConsoleCommandWithWorldAndArgs AddSkillModifierCommand(
 FAutoConsoleCommandWithWorldAndArgs ClearSkillModifiersCommand(
 	TEXT("ProjectR.SkillModifier.Clear"), TEXT("Usage: ProjectR.SkillModifier.Clear"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&ClearSkillModifiers));
+
+FAutoConsoleCommandWithWorldAndArgs CharacterCommand(
+	TEXT("ProjectR.Character"), TEXT("Restart the current level. Usage: ProjectR.Character <CharacterID>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&SwitchCharacter));
 
 FAutoConsoleCommandWithWorldAndArgs DamagePlayerCommand(
 	TEXT("ProjectR.DamagePlayer"), TEXT("Damage the first local player through GAS. Usage: ProjectR.DamagePlayer [Amount=10]"),
