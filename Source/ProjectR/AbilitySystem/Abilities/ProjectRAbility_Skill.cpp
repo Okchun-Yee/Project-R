@@ -197,7 +197,10 @@ TOptional<FProjectRSkillRow> UProjectRAbility_Skill::GetCurrentFinalValues() con
 	if (!Row) { return {}; }
 	const AActor* Avatar = GetAvatarActorFromActorInfo();
 	const UProjectRSkillModifierComponent* Modifiers = Avatar ? Avatar->FindComponentByClass<UProjectRSkillModifierComponent>() : nullptr;
-	return Modifiers ? Modifiers->GetFinalValues(SkillRow.RowName, *Row) : *Row;
+	// Flat rune and item bonuses must stay outside the base multiplier.
+	FProjectRSkillRow Base = *Row;
+	Base.Damage *= UProjectRAttributeSet::ReadBaseDamageRate(GetAbilitySystemComponentFromActorInfo());
+	return Modifiers ? Modifiers->GetFinalValues(SkillRow.RowName, Base) : Base;
 }
 
 float UProjectRAbility_Skill::GetCooldownDuration() const

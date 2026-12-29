@@ -1,5 +1,6 @@
 #include "AbilitySystem/Abilities/ProjectRAbility_BasicAttack.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
+#include "AbilitySystem/ProjectRAttributeSet.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "Blueprint/AIBlueprintHelperLibrary.h"
 #include "DrawDebugHelpers.h"
@@ -77,7 +78,9 @@ void UProjectRAbility_BasicAttack::StartSwing()
 	// Block.Move stops path following, so it must only be added after the approach.
 	AddDirectTag(Phase_BasicAttack_Swing);
 	AddDirectTag(Block_Move);
-	StartActionPhase(Montage, MontagePlayRate, SwingDuration);
+	// Lock speed for this swing but sample damage at contact.
+	const float Speed = UProjectRAttributeSet::ReadAttackSpeedRate(GetAbilitySystemComponentFromActorInfo());
+	StartActionPhase(Montage, MontagePlayRate * Speed, SwingDuration / Speed);
 }
 
 void UProjectRAbility_BasicAttack::CheckApproach()
@@ -160,7 +163,7 @@ void UProjectRAbility_BasicAttack::OnHitWindowBegin()
 	}
 #endif
 
-	ApplyDamageToHits(Hits, Damage);
+	ApplyDamageToHits(Hits, Damage * UProjectRAttributeSet::ReadBaseDamageRate(GetAbilitySystemComponentFromActorInfo()));
 }
 
 void UProjectRAbility_BasicAttack::ResetRuntimeState()

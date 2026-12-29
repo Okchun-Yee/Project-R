@@ -35,6 +35,17 @@ public:
 	FGameplayAttributeData FrontDamageTaken;
 	PROJECTR_ATTRIBUTE_ACCESSORS(UProjectRAttributeSet, FrontDamageTaken)
 
+	UPROPERTY(VisibleAnywhere, Category="Attributes")
+	FGameplayAttributeData BaseDamageRate;
+	PROJECTR_ATTRIBUTE_ACCESSORS(UProjectRAttributeSet, BaseDamageRate)
+
+	UPROPERTY(VisibleAnywhere, Category="Attributes")
+	FGameplayAttributeData AttackSpeedRate;
+	PROJECTR_ATTRIBUTE_ACCESSORS(UProjectRAttributeSet, AttackSpeedRate)
+
+	static float ReadBaseDamageRate(const UAbilitySystemComponent* ASC);
+	static float ReadAttackSpeedRate(const UAbilitySystemComponent* ASC);
+
 	// Confirmed skills gain super armor at or below this fraction of maximum health. Zero disables it.
 	UPROPERTY(VisibleAnywhere, Category="Attributes")
 	FGameplayAttributeData CastSuperArmorHealthRatio;

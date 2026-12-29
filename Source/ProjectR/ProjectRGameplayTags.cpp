@@ -17,6 +17,9 @@ namespace ProjectRGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Skill_E, "Cooldown.Skill.E", "Blocks skill E during its cooldown.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Skill_R, "Cooldown.Skill.R", "Blocks skill R during its cooldown.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Cooldown, "SetByCaller.Cooldown", "Cooldown duration supplied by the ability.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Duration, "SetByCaller.Duration", "Timed effect duration in seconds.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_BaseDamageRate, "SetByCaller.BaseDamageRate", "Base damage bonus or multiplier supplied by the effect spec.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_AttackSpeedRate, "SetByCaller.AttackSpeedRate", "Basic attack speed bonus supplied by the effect spec.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(SetByCaller_Damage, "SetByCaller.Damage", "Damage amount supplied by the effect spec.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Damage_Extra, "Damage.Extra", "On-hit extra damage: no hit react, separate damage number.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Damage_Area, "Damage.Area", "Ground area damage; ignores front guard.");

@@ -11,8 +11,22 @@ namespace
 
 UProjectRAttributeSet::UProjectRAttributeSet()
 {
+	InitBaseDamageRate(1.f);
+	InitAttackSpeedRate(1.f);
 	InitFrontDamageTaken(1.f);
 	InitCastSuperArmorHealthRatio(0.f);
+}
+
+float UProjectRAttributeSet::ReadBaseDamageRate(const UAbilitySystemComponent* ASC)
+{
+	const auto* Attributes = ASC ? ASC->GetSet<UProjectRAttributeSet>() : nullptr;
+	return Attributes ? Attributes->GetBaseDamageRate() : 1.f;
+}
+
+float UProjectRAttributeSet::ReadAttackSpeedRate(const UAbilitySystemComponent* ASC)
+{
+	const auto* Attributes = ASC ? ASC->GetSet<UProjectRAttributeSet>() : nullptr;
+	return Attributes ? Attributes->GetAttackSpeedRate() : 1.f;
 }
 
 void UProjectRAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
@@ -26,7 +40,11 @@ void UProjectRAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribu
 	{
 		NewValue = FMath::Max(1.f, NewValue);
 	}
-	else if (Attribute == GetFrontDamageTakenAttribute())
+	else if (Attribute == GetAttackSpeedRateAttribute())
+	{
+		NewValue = FMath::Max(0.01f, NewValue);
+	}
+	else if (Attribute == GetFrontDamageTakenAttribute() || Attribute == GetBaseDamageRateAttribute())
 	{
 		NewValue = FMath::Max(0.f, NewValue);
 	}
