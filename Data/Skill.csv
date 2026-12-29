@@ -3,3 +3,7 @@ Knight_E,20,5,250,120,1.0
 Knight_W,0,10,0,0,1.0
 Knight_Q,15,8,650,0,1.0
 Knight_R,60,90,600,0,1.0
+Barbarian_Q,35,6,260,50,1.0
+Barbarian_W,9,10,250,360,1.0
+Barbarian_E,0,20,400,360,1.0
+Barbarian_R,80,80,500,120,1.0

@@ -39,7 +39,7 @@ UProjectRCharacterData* MakeData(UObject* Outer, FName ID)
 	Data->MaxHealth = 175.f;
 	Data->MoveSpeedRate = 1.5f;
 	Data->Mesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/KayKit/Adventurers/SK_Knight.SK_Knight"));
-	Data->AnimClass = LoadClass<UAnimInstance>(nullptr, TEXT("/Game/ProjectR/Characters/Player/ABP_Player.ABP_Player_C"));
+	Data->AnimClass = LoadClass<UAnimInstance>(nullptr, TEXT("/Game/ProjectR/Characters/Player/ABP_Player_Knight.ABP_Player_Knight_C"));
 	Data->AbilitySet = MakeSet(Data);
 	Data->DeathMontage = NewObject<UAnimMontage>(Data);
 	return Data;
