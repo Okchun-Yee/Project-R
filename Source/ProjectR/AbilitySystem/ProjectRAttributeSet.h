@@ -35,6 +35,11 @@ public:
 	FGameplayAttributeData FrontDamageTaken;
 	PROJECTR_ATTRIBUTE_ACCESSORS(UProjectRAttributeSet, FrontDamageTaken)
 
+	// Confirmed skills gain super armor at or below this fraction of maximum health. Zero disables it.
+	UPROPERTY(VisibleAnywhere, Category="Attributes")
+	FGameplayAttributeData CastSuperArmorHealthRatio;
+	PROJECTR_ATTRIBUTE_ACCESSORS(UProjectRAttributeSet, CastSuperArmorHealthRatio)
+
 	// Transient damage input, consumed and cleared after each effect executes.
 	UPROPERTY()
 	FGameplayAttributeData IncomingDamage;

@@ -1,5 +1,6 @@
 #include "AbilitySystem/Abilities/ProjectRAbility_Skill.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
+#include "AbilitySystem/ProjectRAttributeSet.h"
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "ProjectRGameplayTags.h"
 #include "AbilitySystem/ProjectRSkillModifierComponent.h"
@@ -108,6 +109,8 @@ void UProjectRAbility_Skill::ConfirmCast(const FGameplayEventData* Payload)
 	AddDirectTag(State_Casting);
 	RemoveDirectTag(State_Aiming);
 	AddDirectTag(Block_Move);
+	// Health changes after confirmation must not change protection mid-cast.
+	if (ShouldGrantCastSuperArmor()) { AddDirectTag(Status_SuperArmor); }
 	FVector Location;
 	if (Payload && GetEventLocation(*Payload, Location))
 	{
@@ -120,6 +123,16 @@ void UProjectRAbility_Skill::ConfirmCast(const FGameplayEventData* Payload)
 		if (IsActive()) { PlayCastSound(); }
 		if (IsActive()) { StartCastActionPhase(); }
 	}
+}
+
+bool UProjectRAbility_Skill::ShouldGrantCastSuperArmor() const
+{
+	if (bSuperArmorWhileCasting) { return true; }
+	const UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
+	const UProjectRAttributeSet* Attributes = ASC ? ASC->GetSet<UProjectRAttributeSet>() : nullptr;
+	if (!Attributes) { return false; }
+	const float Ratio = Attributes->GetCastSuperArmorHealthRatio();
+	return Ratio > 0.f && Attributes->GetHealth() <= Attributes->GetMaxHealth() * Ratio;
 }
 
 void UProjectRAbility_Skill::StartCastActionPhase()

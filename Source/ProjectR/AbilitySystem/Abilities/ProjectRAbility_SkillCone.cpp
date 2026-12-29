@@ -1,4 +1,5 @@
 #include "AbilitySystem/Abilities/ProjectRAbility_SkillCone.h"
+#include "ProjectRCharacterBase.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
@@ -38,4 +39,13 @@ void UProjectRAbility_SkillCone::OnHitWindowBegin()
 
 	const TArray<AActor*> DamagedActors = ApplyDamageToHits(Hits, Values->Damage);
 	ApplyOnHitEffects(DamagedActors);
+	if (!IsActive() || !(KnockbackDistance > 0.f)) { return; }
+	for (AActor* Actor : DamagedActors)
+	{
+		AProjectRCharacterBase* Target = Cast<AProjectRCharacterBase>(Actor);
+		if (!IsValid(Target) || Target->IsDead()) { continue; }
+		const FVector Direction = (Target->GetActorLocation() - Start).GetSafeNormal2D();
+		Target->ReceiveKnockback(Direction.IsNearlyZero() ? Forward : Direction, KnockbackDistance, KnockbackDuration);
+		if (!IsActive()) { return; }
+	}
 }

@@ -12,6 +12,14 @@ class PROJECTR_API UProjectRAbility_SkillCone : public UProjectRAbility_Skill
 protected:
 	virtual void OnHitWindowBegin() override;
 
+	// Zero keeps damage-only cones from displacing their targets.
+	UPROPERTY(EditDefaultsOnly, Category="Knockback", meta=(ClampMin="0"))
+	float KnockbackDistance = 0.f;
+
+	// Tune push speed independently of the cast animation.
+	UPROPERTY(EditDefaultsOnly, Category="Knockback", meta=(ClampMin="0.01"))
+	float KnockbackDuration = 0.25f;
+
 	UPROPERTY(EditDefaultsOnly, Category="Debug")
 	bool bDrawHitArea = false;
 };

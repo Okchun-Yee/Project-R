@@ -30,6 +30,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category="Skill")
 	bool bCastOnActivate = false;
 
+	// Protect the committed cast from interruption even without a low-health passive.
+	UPROPERTY(EditDefaultsOnly, Category="Skill")
+	bool bSuperArmorWhileCasting = false;
+
 	// Finds pawns within Radius of Origin. AngleDegrees of 360 or more covers a full circle.
 	// Forward must be normalized. Returns one hit per overlapped component.
 	// ApplyDamageToHits skips duplicate actors and invalid targets.
@@ -104,6 +108,7 @@ protected:
 	float CastDuration = 0.5f;
 
 private:
+	bool ShouldGrantCastSuperArmor() const;
 	const FProjectRSkillRow* FindSkillRow() const;
 	TOptional<FProjectRSkillRow> GetCurrentFinalValues() const;
 	// Stops only the trail; unlike OnHitWindowEnd it runs no subclass hit-window logic.

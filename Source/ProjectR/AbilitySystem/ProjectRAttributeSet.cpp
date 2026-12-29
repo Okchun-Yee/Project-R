@@ -12,6 +12,7 @@ namespace
 UProjectRAttributeSet::UProjectRAttributeSet()
 {
 	InitFrontDamageTaken(1.f);
+	InitCastSuperArmorHealthRatio(0.f);
 }
 
 void UProjectRAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribute, float& NewValue)
@@ -28,6 +29,10 @@ void UProjectRAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribu
 	else if (Attribute == GetFrontDamageTakenAttribute())
 	{
 		NewValue = FMath::Max(0.f, NewValue);
+	}
+	else if (Attribute == GetCastSuperArmorHealthRatioAttribute())
+	{
+		NewValue = FMath::Clamp(NewValue, 0.f, 1.f);
 	}
 }
 
