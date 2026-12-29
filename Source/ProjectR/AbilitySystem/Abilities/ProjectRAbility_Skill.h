@@ -10,6 +10,7 @@ class UNiagaraSystem;
 class UNiagaraComponent;
 class USoundBase;
 class UAudioComponent;
+struct FHitResult;
 
 UCLASS(Abstract)
 class PROJECTR_API UProjectRAbility_Skill : public UProjectRGameplayAbility
@@ -28,6 +29,11 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category="Skill")
 	bool bCastOnActivate = false;
+
+	// Finds pawns within Radius of Origin. AngleDegrees of 360 or more covers a full circle.
+	// Forward must be normalized. Returns one hit per overlapped component.
+	// ApplyDamageToHits skips duplicate actors and invalid targets.
+	TArray<FHitResult> FindTargetsInArea(const FVector& Origin, const FVector& Forward, float Radius, float AngleDegrees) const;
 
 	void ApplyOnHitEffects(TConstArrayView<AActor*> DamagedActors);
 	// Skills whose Range measures travel distance return false.

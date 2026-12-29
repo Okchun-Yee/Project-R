@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include <atomic>
+#include <limits>
 #include "AIController.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
 #include "AbilitySystem/ProjectRAttributeSet.h"
@@ -17,6 +18,7 @@
 #include "Components/SphereComponent.h"
 #include "Enemy/ProjectREnemy.h"
 #include "Enemy/ProjectREnemyData.h"
+#include "Engine/HitResult.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "Misc/OutputDevice.h"
@@ -29,6 +31,12 @@
 namespace ProjectRSkillTests
 {
 using namespace ProjectRGameplayTags;
+
+// Expose the protected member pointer for calls on the fixture's ability. Never instantiate this type.
+struct FAreaQueryAccess : UProjectRAbility_Skill
+{
+	using UProjectRAbility_Skill::FindTargetsInArea;
+};
 
 struct FFixture
 {
@@ -180,6 +188,76 @@ struct FSkillWarningCounter : FOutputDevice
 		}
 	}
 };
+}
+
+IMPLEMENT_COMPLEX_AUTOMATION_TEST(FProjectRSkillAreaQueryTest, "ProjectR.Combat.Skill.AreaQuery", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+void FProjectRSkillAreaQueryTest::GetTests(TArray<FString>& Names, TArray<FString>& Commands) const
+{
+	const TArray<FString> Cases = {TEXT("Boundary"), TEXT("FullCircle"), TEXT("SamePosition"), TEXT("HitData"), TEXT("InvalidInput"), TEXT("NoPhysicsScene")};
+	Names.Append(Cases);
+	Commands.Append(Cases);
+}
+
+bool FProjectRSkillAreaQueryTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectRSkillTests;
+	const FVector Origin(500.f, 100.f, 20.f);
+	const FVector Forward = FVector::ForwardVector;
+	const auto FindTargets = &FAreaQueryAccess::FindTargetsInArea;
+	if (Parameters == TEXT("NoPhysicsScene"))
+	{
+		FFixture F(false);
+		return TestTrue(TEXT("No physics scene yields no hits"), (F.Ability->*FindTargets)(Origin, Forward, 250.f, 120.f).IsEmpty());
+	}
+
+	FFixture F;
+	const auto Query = [&](float Radius, float Angle)
+	{
+		return (F.Ability->*FindTargets)(Origin, Forward, Radius, Angle);
+	};
+	const FVector Offset = Forward * 180.f;
+	if (Parameters == TEXT("Boundary"))
+	{
+		AActor& Edge = F.SpawnEnemy(Origin + Offset.RotateAngleAxis(60.f, FVector::UpVector));
+		AActor& Outside = F.SpawnEnemy(Origin + Offset.RotateAngleAxis(-60.1f, FVector::UpVector));
+		const TArray<FHitResult> Hits = Query(250.f, 120.f);
+		TestTrue(TEXT("Includes 60 degrees"), Hits.ContainsByPredicate([&](const FHitResult& Hit) { return Hit.GetActor() == &Edge; }));
+		TestFalse(TEXT("Excludes 60.1 degrees"), Hits.ContainsByPredicate([&](const FHitResult& Hit) { return Hit.GetActor() == &Outside; }));
+	}
+	else if (Parameters == TEXT("FullCircle"))
+	{
+		AActor& Behind = F.SpawnEnemy(Origin - Offset);
+		const TArray<FHitResult> Hits = Query(250.f, 360.f);
+		TestTrue(TEXT("Includes target behind"), Hits.ContainsByPredicate([&](const FHitResult& Hit) { return Hit.GetActor() == &Behind; }));
+	}
+	else if (Parameters == TEXT("InvalidInput"))
+	{
+		F.SpawnEnemy(Origin + Offset);
+		const float NaN = std::numeric_limits<float>::quiet_NaN();
+		TestFalse(TEXT("Target in reach"), Query(250.f, 120.f).IsEmpty());
+		TestTrue(TEXT("Zero radius"), Query(0.f, 120.f).IsEmpty());
+		TestTrue(TEXT("Negative radius"), Query(-1.f, 120.f).IsEmpty());
+		TestTrue(TEXT("NaN radius"), Query(NaN, 120.f).IsEmpty());
+		TestTrue(TEXT("Zero angle"), Query(250.f, 0.f).IsEmpty());
+		TestTrue(TEXT("Negative angle"), Query(250.f, -1.f).IsEmpty());
+		TestTrue(TEXT("NaN angle"), Query(250.f, NaN).IsEmpty());
+	}
+	else
+	{
+		const bool bSamePosition = Parameters == TEXT("SamePosition");
+		const FVector Location = bSamePosition ? Origin : Origin + FVector(120.f, 90.f, 30.f);
+		AActor& Target = F.SpawnEnemy(Location);
+		const TArray<FHitResult> Hits = Query(250.f, bSamePosition ? 1.f : 120.f);
+		if (!TestFalse(TEXT("Found target"), Hits.IsEmpty())) { return false; }
+		const FHitResult& Hit = Hits[0];
+		TestTrue(TEXT("Actor"), Hit.GetActor() == &Target);
+		TestTrue(TEXT("Location"), Hit.Location.Equals(Location));
+		TestTrue(TEXT("Normal"), Hit.Normal.Equals(bSamePosition ? -Forward : FVector(-0.8, -0.6, 0.0)));
+		TestTrue(TEXT("Trace start"), Hit.TraceStart.Equals(Origin));
+		TestTrue(TEXT("Trace end"), Hit.TraceEnd.Equals(Location));
+	}
+	return true;
 }
 
 IMPLEMENT_COMPLEX_AUTOMATION_TEST(FProjectRSkillGeometryTest, "ProjectR.Combat.Skill.Geometry", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

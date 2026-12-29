@@ -8,6 +8,9 @@
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/HitResult.h"
+#include "Engine/OverlapResult.h"
+#include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -168,6 +171,39 @@ float UProjectRAbility_Skill::GetCooldownDuration() const
 	if (IsActive() && ActiveValues.IsSet()) { return ActiveValues->Cooldown; }
 	const TOptional<FProjectRSkillRow> Values = GetCurrentFinalValues();
 	return Values.IsSet() ? Values->Cooldown : Super::GetCooldownDuration();
+}
+
+TArray<FHitResult> UProjectRAbility_Skill::FindTargetsInArea(const FVector& Origin, const FVector& Forward, float Radius, float AngleDegrees) const
+{
+	if (!(Radius > 0.f) || !(AngleDegrees > 0.f)) { return {}; }
+	AActor* Avatar = GetAvatarActorFromActorInfo();
+	UWorld* World = Avatar ? Avatar->GetWorld() : nullptr;
+	if (!World || !World->GetPhysicsScene()) { return {}; }
+
+	const float HalfAngle = FMath::Min(AngleDegrees, 360.f) * 0.5f;
+	FCollisionObjectQueryParams ObjectParams;
+	ObjectParams.AddObjectTypesToQuery(ECC_Pawn);
+	TArray<FOverlapResult> Overlaps;
+	World->OverlapMultiByObjectType(Overlaps, Origin, FQuat::Identity, ObjectParams,
+		FCollisionShape::MakeSphere(Radius), FCollisionQueryParams(SCENE_QUERY_STAT(ProjectRSkillArea), false, Avatar));
+	TArray<FHitResult> Hits;
+	for (const FOverlapResult& Overlap : Overlaps)
+	{
+		AActor* Target = Overlap.GetActor();
+		if (!IsValid(Target)) { continue; }
+		const FVector Location = Target->GetActorLocation();
+		const FVector Direction = (Location - Origin).GetSafeNormal2D();
+		if (!Direction.IsNearlyZero() && AngleDegrees < 360.f)
+		{
+			const float Angle = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Forward, Direction), -1.0, 1.0)));
+			if (Angle > HalfAngle + 0.01f) { continue; }
+		}
+		const FVector Normal = Direction.IsNearlyZero() ? -Forward : -Direction;
+		FHitResult& Hit = Hits.Emplace_GetRef(Target, Overlap.GetComponent(), Location, Normal);
+		Hit.TraceStart = Origin;
+		Hit.TraceEnd = Location;
+	}
+	return Hits;
 }
 
 void UProjectRAbility_Skill::ApplyOnHitEffects(TConstArrayView<AActor*> DamagedActors)

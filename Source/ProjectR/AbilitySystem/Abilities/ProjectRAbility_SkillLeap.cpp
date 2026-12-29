@@ -8,7 +8,6 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/HitResult.h"
-#include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -120,26 +119,7 @@ void UProjectRAbility_SkillLeap::OnLeapFinished()
 	const FVector Feet = Start - FVector::UpVector * LeapingCharacter->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	PlayImpactVfx(Feet, FRotator(0.f, LeapingCharacter->GetActorRotation().Yaw, 0.f));
 	const float Radius = FMath::Max(0.f, ImpactRadius * Values->SizeScale);
-	TArray<FOverlapResult> Overlaps;
-	FCollisionObjectQueryParams Pawns;
-	Pawns.AddObjectTypesToQuery(ECC_Pawn);
-	if (Radius > 0.f)
-	{
-		GetWorld()->OverlapMultiByObjectType(Overlaps, Start, FQuat::Identity, Pawns,
-			FCollisionShape::MakeSphere(Radius), FCollisionQueryParams(SCENE_QUERY_STAT(ProjectRLeapStrike), false, LeapingCharacter));
-	}
-	TArray<FHitResult> Hits;
-	for (const FOverlapResult& Overlap : Overlaps)
-	{
-		AActor* Target = Overlap.GetActor();
-		if (!IsValid(Target)) { continue; }
-		const FVector Location = Target->GetActorLocation();
-		const FVector Direction = (Location - Start).GetSafeNormal2D();
-		const FVector Normal = Direction.IsNearlyZero() ? -LeapingCharacter->GetActorForwardVector() : -Direction;
-		FHitResult& Hit = Hits.Emplace_GetRef(Target, Overlap.GetComponent(), Location, Normal);
-		Hit.TraceStart = Start;
-		Hit.TraceEnd = Location;
-	}
+	const TArray<FHitResult> Hits = FindTargetsInArea(Start, LeapingCharacter->GetActorForwardVector(), Radius, 360.f);
 #if ENABLE_DRAW_DEBUG
 	if (bDrawHitArea) { DrawDebugSphere(GetWorld(), Start, Radius, 32, FColor::Red, false, 1.f); }
 #endif
