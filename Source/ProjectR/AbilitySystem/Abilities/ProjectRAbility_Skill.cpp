@@ -13,6 +13,7 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
@@ -47,8 +48,16 @@ void UProjectRAbility_Skill::ActivateAbility(const FGameplayAbilitySpecHandle Ha
 	Cancel->ReadyForActivation();
 }
 
+void UProjectRAbility_Skill::RestoreCastMoveSpeed()
+{
+	// Restore the original component even if the avatar has changed.
+	if (IsValid(CastMovement)) { CastMovement->MaxWalkSpeed = PreviousMaxWalkSpeed; }
+	CastMovement = nullptr;
+}
+
 void UProjectRAbility_Skill::ResetRuntimeState()
 {
+	RestoreCastMoveSpeed();
 	StopTrail();
 	StopCastVfx();
 	StopCastSound();
@@ -108,7 +117,20 @@ void UProjectRAbility_Skill::ConfirmCast(const FGameplayEventData* Payload)
 	// Add the next state first so observers never see an idle gap during this transition.
 	AddDirectTag(State_Casting);
 	RemoveDirectTag(State_Aiming);
-	AddDirectTag(Block_Move);
+	if (!(CastMoveSpeedRate > 0.f))
+	{
+		AddDirectTag(Block_Move);
+	}
+	else if (IsValid(Avatar))
+	{
+		// Adding Block.Move would abort an existing path or held move.
+		CastMovement = Avatar->FindComponentByClass<UCharacterMovementComponent>();
+		if (IsValid(CastMovement))
+		{
+			PreviousMaxWalkSpeed = CastMovement->MaxWalkSpeed;
+			CastMovement->MaxWalkSpeed *= CastMoveSpeedRate;
+		}
+	}
 	// Health changes after confirmation must not change protection mid-cast.
 	if (ShouldGrantCastSuperArmor()) { AddDirectTag(Status_SuperArmor); }
 	FVector Location;
@@ -297,6 +319,7 @@ void UProjectRAbility_Skill::EndAbility(const FGameplayAbilitySpecHandle Handle,
 {
 	if (IsEndAbilityValid(Handle, ActorInfo) && ScopeLockCount == 0)
 	{
+		RestoreCastMoveSpeed();
 		StopTrail();
 		StopCastVfx();
 		StopCastSound();

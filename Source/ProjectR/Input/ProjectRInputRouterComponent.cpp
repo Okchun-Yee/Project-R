@@ -143,7 +143,8 @@ bool UProjectRInputRouterComponent::CanStartMove()
 {
 	if (!ResolvePawn()) { return false; }
 	const EProjectRActionState State = StateView->GetActionState();
-	return State == EProjectRActionState::None || State == EProjectRActionState::Aiming;
+	return State == EProjectRActionState::None || State == EProjectRActionState::Aiming
+		|| (State == EProjectRActionState::Casting && !MoveCommand->IsMoveBlocked());
 }
 
 void UProjectRInputRouterComponent::Store(EProjectRInputIntent Intent, const FVector& Location, AActor* Target)
@@ -184,10 +185,15 @@ bool UProjectRInputRouterComponent::Route(EProjectRInputIntent Intent, const FVe
 {
 	using namespace ProjectRGameplayTags;
 	const EProjectRActionState State = StateView->GetActionState();
-	const bool bSkill = Intent >= EProjectRInputIntent::Skill_Q && Intent <= EProjectRInputIntent::Skill_R;
+	const auto IsSkill = [](EProjectRInputIntent Input)
+	{
+		return Input >= EProjectRInputIntent::Skill_Q && Input <= EProjectRInputIntent::Skill_R;
+	};
 	const bool bBuffer = (Intent == EProjectRInputIntent::Attack && (State == EProjectRActionState::BasicAttack || State == EProjectRActionState::Dodge))
-		|| (bSkill && (State == EProjectRActionState::Casting || State == EProjectRActionState::Dodge));
-	const bool bIgnore = (Intent == EProjectRInputIntent::Move && (State == EProjectRActionState::Casting || State == EProjectRActionState::Dodge))
+		|| (IsSkill(Intent) && (State == EProjectRActionState::Casting || State == EProjectRActionState::Dodge));
+	const bool bCastMove = Intent == EProjectRInputIntent::Move && State == EProjectRActionState::Casting;
+	const bool bIgnore = (bCastMove && (bFromSlot || MoveCommand->IsMoveBlocked()))
+		|| (Intent == EProjectRInputIntent::Move && State == EProjectRActionState::Dodge)
 		|| (Intent == EProjectRInputIntent::Attack && State == EProjectRActionState::Casting)
 		|| (Intent == EProjectRInputIntent::Dodge && State == EProjectRActionState::Dodge)
 		|| (Intent == EProjectRInputIntent::AttackReleased && State != EProjectRActionState::BasicAttack);
@@ -219,7 +225,8 @@ bool UProjectRInputRouterComponent::Route(EProjectRInputIntent Intent, const FVe
 	}
 	// Discard before dispatch, including a move made ready by a normal attack end.
 	// A queued flush must not replay any input superseded by this immediate intent.
-	if (!bFromSlot && Slot.IsSet())
+	const bool bKeepSkill = bCastMove && Slot.IsSet() && IsSkill(Slot->Intent);
+	if (!bFromSlot && Slot.IsSet() && !bKeepSkill)
 	{
 		UE_LOG(LogProjectR, Log, TEXT("Router buffer discard: %s superseded by %s"), IntentName(Slot->Intent), IntentName(Intent));
 		Slot.Reset();

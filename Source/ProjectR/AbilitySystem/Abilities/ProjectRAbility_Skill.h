@@ -6,6 +6,7 @@
 #include "AbilitySystem/ProjectRSkillModifierComponent.h"
 #include "ProjectRAbility_Skill.generated.h"
 
+class UCharacterMovementComponent;
 class UNiagaraSystem;
 class UNiagaraComponent;
 class USoundBase;
@@ -29,6 +30,10 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category="Skill")
 	bool bCastOnActivate = false;
+
+	// Zero blocks movement while casting. Positive values allow this share of normal speed.
+	UPROPERTY(EditDefaultsOnly, Category="Skill", meta=(ClampMin="0"))
+	float CastMoveSpeedRate = 0.f;
 
 	// Protect the committed cast from interruption even without a low-health passive.
 	UPROPERTY(EditDefaultsOnly, Category="Skill")
@@ -108,6 +113,11 @@ protected:
 	float CastDuration = 0.5f;
 
 private:
+	void RestoreCastMoveSpeed();
+	UPROPERTY(Transient)
+	TObjectPtr<UCharacterMovementComponent> CastMovement;
+	float PreviousMaxWalkSpeed = 0.f;
+
 	bool ShouldGrantCastSuperArmor() const;
 	const FProjectRSkillRow* FindSkillRow() const;
 	TOptional<FProjectRSkillRow> GetCurrentFinalValues() const;

@@ -34,13 +34,13 @@ protected:
 	// Reads the first location target datum; failure leaves OutLocation unchanged.
 	static bool GetEventLocation(const FGameplayEventData& Payload, FVector& OutLocation);
 	// Returns each successfully damaged actor once; only character hits receive feedback.
-	TArray<AActor*> ApplyDamageToHits(TConstArrayView<FHitResult> Hits, float DamageAmount);
+	TArray<AActor*> ApplyDamageToHits(TConstArrayView<FHitResult> Hits, float DamageAmount, bool bPlayHitStop = true);
 
 	UPROPERTY(EditDefaultsOnly, Category="Feedback", meta=(RowType="/Script/ProjectR.ProjectRHitFeedbackRow"))
 	FDataTableRowHandle HitFeedback;
 
 	const FProjectRHitFeedbackRow* FindHitFeedback(FName& OutRowName);
-	void PlayHitFeedback(TConstArrayView<FHitResult> DamagedHits);
+	void PlayHitFeedback(TConstArrayView<FHitResult> DamagedHits, bool bPlayHitStop);
 
 	virtual float GetCooldownDuration() const;
 

@@ -67,7 +67,7 @@ bool UProjectRGameplayAbility::GetEventLocation(const FGameplayEventData& Payloa
 	return false;
 }
 
-TArray<AActor*> UProjectRGameplayAbility::ApplyDamageToHits(TConstArrayView<FHitResult> Hits, float DamageAmount)
+TArray<AActor*> UProjectRGameplayAbility::ApplyDamageToHits(TConstArrayView<FHitResult> Hits, float DamageAmount, bool bPlayHitStop)
 {
 	AActor* Avatar = GetAvatarActorFromActorInfo();
 	// A multi sweep reports components, so two colliders on one actor can yield two hits.
@@ -117,7 +117,7 @@ TArray<AActor*> UProjectRGameplayAbility::ApplyDamageToHits(TConstArrayView<FHit
 				: TargetASC->HasMatchingGameplayTag(Status_Invincible) ? TEXT("Invincible") : TEXT("other"));
 		UE_LOG(LogProjectRAbility, Log, TEXT("%s hit %s: damage %g %s"), *Avatar->GetName(), *Target->GetName(), DamageAmount, *Result);
 	}
-	PlayHitFeedback(DamagedHits);
+	PlayHitFeedback(DamagedHits, bPlayHitStop);
 	return DamagedActors;
 }
 
@@ -151,12 +151,19 @@ const FProjectRHitFeedbackRow* UProjectRGameplayAbility::FindHitFeedback(FName& 
 	return Row;
 }
 
-void UProjectRGameplayAbility::PlayHitFeedback(TConstArrayView<FHitResult> DamagedHits)
+void UProjectRGameplayAbility::PlayHitFeedback(TConstArrayView<FHitResult> DamagedHits, bool bPlayHitStop)
 {
 	if (DamagedHits.IsEmpty()) { return; }
 	FName Grade;
 	const FProjectRHitFeedbackRow* Row = FindHitFeedback(Grade);
 	if (!Row) { return; }
+	FProjectRHitFeedbackRow LocalFeedback;
+	if (!bPlayHitStop)
+	{
+		LocalFeedback = *Row;
+		LocalFeedback.HitStopTime = 0.f;
+		Row = &LocalFeedback;
+	}
 	const AActor* Avatar = GetAvatarActorFromActorInfo();
 	int32 TargetCount = 0;
 	FVector SoundLocation = FVector::ZeroVector;
