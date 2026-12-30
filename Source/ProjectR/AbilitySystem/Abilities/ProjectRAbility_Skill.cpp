@@ -152,9 +152,7 @@ bool UProjectRAbility_Skill::ShouldGrantCastSuperArmor() const
 	if (bSuperArmorWhileCasting) { return true; }
 	const UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
 	const UProjectRAttributeSet* Attributes = ASC ? ASC->GetSet<UProjectRAttributeSet>() : nullptr;
-	if (!Attributes) { return false; }
-	const float Ratio = Attributes->GetCastSuperArmorHealthRatio();
-	return Ratio > 0.f && Attributes->GetHealth() <= Attributes->GetMaxHealth() * Ratio;
+	return Attributes && Attributes->IsCastSuperArmorHealthMet();
 }
 
 void UProjectRAbility_Skill::StartCastActionPhase()

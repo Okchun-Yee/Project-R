@@ -9,6 +9,8 @@ class UAbilitySystemComponent;
 class UProjectRHealthBarWidget;
 class UCanvasPanel;
 class UProjectRDamageNumberWidget;
+class UProjectRPassiveIconWidget;
+class UProjectRTimedIconWidget;
 
 UCLASS(Abstract)
 class PROJECTR_API UProjectRHUDWidget : public UUserWidget
@@ -24,6 +26,9 @@ public:
 protected:
 	UPROPERTY(meta=(BindWidget))
 	TObjectPtr<UProjectRHealthBarWidget> PlayerHealthBar;
+
+	UPROPERTY(meta=(BindWidgetOptional))
+	TObjectPtr<UProjectRPassiveIconWidget> PassiveIcon;
 
 	UPROPERTY(meta=(BindWidgetOptional))
 	TObjectPtr<UCanvasPanel> DamageNumberLayer;
@@ -46,6 +51,11 @@ private:
 	UPROPERTY(Transient)
 	FUserWidgetPool DamageNumberPool;
 
+	// Every timed icon placed in this widget, so icons can be added without code changes.
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UProjectRTimedIconWidget>> TimedIcons;
+
 	bool bWarnedMissingDamageNumberSetup = false;
+	void FindTimedIcons();
 	void PositionDamageNumber(UProjectRDamageNumberWidget& NumberWidget);
 };

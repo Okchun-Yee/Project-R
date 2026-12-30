@@ -50,6 +50,8 @@ public:
 	UPROPERTY(VisibleAnywhere, Category="Attributes")
 	FGameplayAttributeData CastSuperArmorHealthRatio;
 	PROJECTR_ATTRIBUTE_ACCESSORS(UProjectRAttributeSet, CastSuperArmorHealthRatio)
+	// Shared by the skill cast check and the passive icon. False when the ratio is zero.
+	bool IsCastSuperArmorHealthMet() const;
 
 	// Transient damage input, consumed and cleared after each effect executes.
 	UPROPERTY()

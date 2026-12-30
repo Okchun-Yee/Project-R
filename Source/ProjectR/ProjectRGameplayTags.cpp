@@ -11,6 +11,7 @@ namespace ProjectRGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Event_Hit_React, "Event.Hit.React", "Non-lethal damage reaction event.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_SuperArmor, "Status.SuperArmor", "Damage applies without hit stun.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_Invincible, "Status.Invincible", "Rejects incoming damage.");
+	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Status_BattleShout, "Status.BattleShout", "Battle shout buff is active on its caster.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Dodge, "Cooldown.Dodge", "Blocks dodge during its cooldown.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Skill_Q, "Cooldown.Skill.Q", "Blocks skill Q during its cooldown.");
 	UE_DEFINE_GAMEPLAY_TAG_COMMENT(Cooldown_Skill_W, "Cooldown.Skill.W", "Blocks skill W during its cooldown.");

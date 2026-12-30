@@ -1,5 +1,6 @@
 #include "AbilitySystem/Effects/ProjectRGameplayEffect_BattleShout.h"
 #include "AbilitySystem/ProjectRAttributeSet.h"
+#include "GameplayEffectComponents/TargetTagsGameplayEffectComponent.h"
 #include "ProjectRGameplayTags.h"
 
 UProjectRShoutRequirements::UProjectRShoutRequirements()
@@ -37,6 +38,13 @@ UProjectRGameplayEffect_BattleShout::UProjectRGameplayEffect_BattleShout()
 	StackLimitCount = 1;
 	StackDurationRefreshPolicy = EGameplayEffectStackingDurationPolicy::RefreshOnSuccessfulApplication;
 	GEComponents.Add(CreateDefaultSubobject<UProjectRShoutRequirements>(TEXT("ShoutRequirements")));
+
+	// The HUD finds the remaining time through this tag.
+	FInheritedTagContainer Tags;
+	Tags.AddTag(ProjectRGameplayTags::Status_BattleShout);
+	auto* TargetTags = CreateDefaultSubobject<UTargetTagsGameplayEffectComponent>(TEXT("TargetTags"));
+	TargetTags->SetAndApplyTargetTagChanges(Tags);
+	GEComponents.Add(TargetTags);
 
 	FSetByCallerFloat DamageRate;
 	DamageRate.DataTag = ProjectRGameplayTags::SetByCaller_BaseDamageRate;

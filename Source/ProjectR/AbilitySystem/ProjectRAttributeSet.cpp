@@ -23,6 +23,12 @@ float UProjectRAttributeSet::ReadBaseDamageRate(const UAbilitySystemComponent* A
 	return Attributes ? Attributes->GetBaseDamageRate() : 1.f;
 }
 
+bool UProjectRAttributeSet::IsCastSuperArmorHealthMet() const
+{
+	const float Ratio = GetCastSuperArmorHealthRatio();
+	return Ratio > 0.f && GetHealth() <= GetMaxHealth() * Ratio;
+}
+
 float UProjectRAttributeSet::ReadAttackSpeedRate(const UAbilitySystemComponent* ASC)
 {
 	const auto* Attributes = ASC ? ASC->GetSet<UProjectRAttributeSet>() : nullptr;

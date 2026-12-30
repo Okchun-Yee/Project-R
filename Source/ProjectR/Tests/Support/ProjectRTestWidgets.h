@@ -6,6 +6,8 @@
 #include "UI/ProjectRHealthBarWidget.h"
 #include "UI/ProjectRHUDWidget.h"
 #include "UI/ProjectRDamageNumberWidget.h"
+#include "UI/ProjectRPassiveIconWidget.h"
+#include "UI/ProjectRTimedIconWidget.h"
 #include "ProjectRTestWidgets.generated.h"
 
 // Definition-owned asset tag coverage, independent of dynamic spec tags.
@@ -37,6 +39,26 @@ protected:
 };
 
 UCLASS(NotBlueprintable, Transient)
+class UProjectRTestTimedIconWidget : public UProjectRTimedIconWidget
+{
+	GENERATED_BODY()
+
+public:
+#if WITH_DEV_AUTOMATION_TESTS
+	void Configure(FGameplayTag Tag, bool bHide);
+	FString ConstructWithLabel(const FText& InLabel);
+	float GetDisplayedPercent() const;
+	FString GetDisplayedText() const;
+#endif
+};
+
+UCLASS(NotBlueprintable, Transient)
+class UProjectRTestPassiveIconWidget : public UProjectRPassiveIconWidget
+{
+	GENERATED_BODY()
+};
+
+UCLASS(NotBlueprintable, Transient)
 class UProjectRTestHUDWidget : public UProjectRHUDWidget
 {
 	GENERATED_BODY()
@@ -44,6 +66,9 @@ class UProjectRTestHUDWidget : public UProjectRHUDWidget
 public:
 #if WITH_DEV_AUTOMATION_TESTS
 	void SetTestHealthBar(UProjectRHealthBarWidget* InHealthBar);
+	UProjectRTestTimedIconWidget* AddTimedIcon(FGameplayTag Tag, bool bHide);
+	UProjectRTestPassiveIconWidget* AddPassiveIcon();
+	void TickHUD() { NativeTick(FGeometry(), 0.f); }
 	void ConfigureDamageNumbers(bool bWithLayer, bool bWithClass);
 	int32 GetDamageNumberCount() const;
 	UProjectRDamageNumberWidget* GetDamageNumber(int32 Index) const;

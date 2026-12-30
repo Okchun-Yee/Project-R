@@ -51,6 +51,49 @@ void UProjectRTestHUDWidget::SetTestHealthBar(UProjectRHealthBarWidget* InHealth
 	PlayerHealthBar = InHealthBar;
 }
 
+void UProjectRTestTimedIconWidget::Configure(FGameplayTag Tag, bool bHide)
+{
+	EffectTag = Tag;
+	bHideWhenInactive = bHide;
+	TimeText = NewObject<UTextBlock>(this);
+	TimeBar = NewObject<UProgressBar>(this);
+}
+
+FString UProjectRTestTimedIconWidget::ConstructWithLabel(const FText& InLabel)
+{
+	LabelText = NewObject<UTextBlock>(this);
+	Label = InLabel;
+	NativePreConstruct();
+	return LabelText->GetText().ToString();
+}
+
+float UProjectRTestTimedIconWidget::GetDisplayedPercent() const
+{
+	return TimeBar->GetPercent();
+}
+
+FString UProjectRTestTimedIconWidget::GetDisplayedText() const
+{
+	return TimeText->GetText().ToString();
+}
+
+UProjectRTestTimedIconWidget* UProjectRTestHUDWidget::AddTimedIcon(FGameplayTag Tag, bool bHide)
+{
+	Initialize();
+	if (!WidgetTree->RootWidget) { WidgetTree->RootWidget = WidgetTree->ConstructWidget<UCanvasPanel>(); }
+	auto* Icon = NewObject<UProjectRTestTimedIconWidget>(WidgetTree);
+	Icon->Configure(Tag, bHide);
+	CastChecked<UCanvasPanel>(WidgetTree->RootWidget)->AddChildToCanvas(Icon);
+	return Icon;
+}
+
+UProjectRTestPassiveIconWidget* UProjectRTestHUDWidget::AddPassiveIcon()
+{
+	auto* Icon = NewObject<UProjectRTestPassiveIconWidget>(this);
+	PassiveIcon = Icon;
+	return Icon;
+}
+
 void UProjectRTestHUDWidget::ConfigureDamageNumbers(bool bWithLayer, bool bWithClass)
 {
 	Initialize();

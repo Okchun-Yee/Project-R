@@ -1,7 +1,10 @@
 #include "UI/ProjectRHUDWidget.h"
 #include "UI/ProjectRHealthBarWidget.h"
 #include "UI/ProjectRDamageNumberWidget.h"
+#include "UI/ProjectRPassiveIconWidget.h"
+#include "UI/ProjectRTimedIconWidget.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
+#include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "ProjectR.h"
@@ -14,6 +17,22 @@ UProjectRHUDWidget::UProjectRHUDWidget(const FObjectInitializer& ObjectInitializ
 void UProjectRHUDWidget::SetPlayerAbilitySystem(UAbilitySystemComponent* InAbilitySystem)
 {
 	if (PlayerHealthBar) { PlayerHealthBar->SetAbilitySystem(InAbilitySystem); }
+	if (PassiveIcon) { PassiveIcon->SetAbilitySystem(InAbilitySystem); }
+	FindTimedIcons();
+	for (UProjectRTimedIconWidget* Icon : TimedIcons)
+	{
+		Icon->SetAbilitySystem(InAbilitySystem);
+	}
+}
+
+void UProjectRHUDWidget::FindTimedIcons()
+{
+	TimedIcons.Reset();
+	if (!WidgetTree) { return; }
+	WidgetTree->ForEachWidget([this](UWidget* Widget)
+	{
+		if (UProjectRTimedIconWidget* Icon = Cast<UProjectRTimedIconWidget>(Widget)) { TimedIcons.Add(Icon); }
+	});
 }
 
 void UProjectRHUDWidget::ShowDamageNumber(const AActor* DamagedActor, const FVector& WorldLocation, float Damage, bool bPlayerDamaged, bool bExtraDamage)
@@ -84,6 +103,11 @@ void UProjectRHUDWidget::PositionDamageNumber(UProjectRDamageNumberWidget& Numbe
 void UProjectRHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (PassiveIcon) { PassiveIcon->Refresh(); }
+	for (UProjectRTimedIconWidget* Icon : TimedIcons)
+	{
+		Icon->Refresh();
+	}
 	TArray<UUserWidget*> FinishedWidgets;
 	for (UUserWidget* ActiveWidget : DamageNumberPool.GetActiveWidgets())
 	{
