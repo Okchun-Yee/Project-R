@@ -7,6 +7,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/WidgetComponent.h"
 #include "ProjectR.h"
+#include "ProjectRGameplayTags.h"
 #include "UI/ProjectRHealthBarWidget.h"
 
 AProjectREnemy::AProjectREnemy()
@@ -27,6 +28,8 @@ AProjectREnemy::AProjectREnemy()
 void AProjectREnemy::BeginPlay()
 {
 	Super::BeginPlay();
+	GetAbilitySystemComponent()->RegisterGameplayTagEvent(ProjectRGameplayTags::Status_Weaken, EGameplayTagEventType::NewOrRemoved)
+		.AddUObject(this, &AProjectREnemy::HandleWeakenChanged);
 	if (UProjectRHealthBarWidget* BarWidget = Cast<UProjectRHealthBarWidget>(HealthBarComponent->GetUserWidgetObject()))
 	{
 		BarWidget->SetAbilitySystem(GetAbilitySystemComponent());
@@ -35,6 +38,11 @@ void AProjectREnemy::BeginPlay()
 	{
 		UE_LOG(LogProjectR, Verbose, TEXT("No health bar widget on %s"), *GetName());
 	}
+}
+
+void AProjectREnemy::HandleWeakenChanged(FGameplayTag Tag, int32 NewCount)
+{
+	if (NewCount > 0 && !IsDead()) { HealthBarComponent->SetVisibility(true); }
 }
 
 float AProjectREnemy::GetInitialMaxHealth() const

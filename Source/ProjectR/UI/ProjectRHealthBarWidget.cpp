@@ -3,6 +3,7 @@
 #include "AbilitySystemComponent.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
+#include "UI/ProjectRTimedIconWidget.h"
 
 void UProjectRHealthBarWidget::SetAbilitySystem(UAbilitySystemComponent* InAbilitySystem)
 {
@@ -13,6 +14,7 @@ void UProjectRHealthBarWidget::SetAbilitySystem(UAbilitySystemComponent* InAbili
 		PreviousAbilitySystem->GetGameplayAttributeValueChangeDelegate(UProjectRAttributeSet::GetMaxHealthAttribute()).Remove(MaxHealthChangedHandle);
 	}
 	BoundAbilitySystem = InAbilitySystem;
+	if (WeakenIcon) { WeakenIcon->SetAbilitySystem(InAbilitySystem); }
 	HealthChangedHandle.Reset();
 	MaxHealthChangedHandle.Reset();
 	if (InAbilitySystem)
@@ -23,6 +25,13 @@ void UProjectRHealthBarWidget::SetAbilitySystem(UAbilitySystemComponent* InAbili
 			.AddUObject(this, &UProjectRHealthBarWidget::HandleAttributeChanged);
 	}
 	RefreshHealth();
+}
+
+void UProjectRHealthBarWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	// A collapsed icon cannot tick itself back into view.
+	if (WeakenIcon) { WeakenIcon->Refresh(); }
 }
 
 float UProjectRHealthBarWidget::GetHealthPercent() const

@@ -10,6 +10,8 @@
 #include "UI/ProjectRTimedIconWidget.h"
 #include "ProjectRTestWidgets.generated.h"
 
+class UProjectRTestTimedIconWidget;
+
 // Definition-owned asset tag coverage, independent of dynamic spec tags.
 UCLASS(NotBlueprintable, Transient)
 class UProjectRTestExtraDamageEffect : public UProjectRGameplayEffect_Damage
@@ -28,6 +30,8 @@ class UProjectRTestHealthBarWidget : public UProjectRHealthBarWidget
 public:
 #if WITH_DEV_AUTOMATION_TESTS
 	int32 RefreshCount = 0;
+	UProjectRTestTimedIconWidget* AddWeakenIcon();
+	void TickBar() { NativeTick(FGeometry(), 0.f); }
 	void CreateTestControls();
 	float GetDisplayedPercent() const;
 	FString GetDisplayedText() const;

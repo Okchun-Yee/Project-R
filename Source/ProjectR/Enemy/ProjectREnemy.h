@@ -6,6 +6,7 @@
 
 class UProjectREnemyData;
 class UWidgetComponent;
+struct FGameplayTag;
 
 UCLASS()
 class PROJECTR_API AProjectREnemy : public AProjectRCharacterBase
@@ -28,4 +29,7 @@ protected:
 	virtual float GetInitialMaxHealth() const override;
 	virtual void HandleDamaged(float Damage, bool bExtraDamage) override;
 	virtual void HandleDeath() override;
+
+private:
+	void HandleWeakenChanged(FGameplayTag Tag, int32 NewCount);
 };

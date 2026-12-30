@@ -6,6 +6,7 @@
 
 class UAbilitySystemComponent;
 class UProgressBar;
+class UProjectRTimedIconWidget;
 class UTextBlock;
 struct FOnAttributeChangeData;
 
@@ -25,6 +26,10 @@ protected:
 	UPROPERTY(meta=(BindWidgetOptional))
 	TObjectPtr<UTextBlock> HealthText;
 
+	UPROPERTY(meta=(BindWidgetOptional))
+	TObjectPtr<UProjectRTimedIconWidget> WeakenIcon;
+
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual void RefreshHealth();
 
 private:

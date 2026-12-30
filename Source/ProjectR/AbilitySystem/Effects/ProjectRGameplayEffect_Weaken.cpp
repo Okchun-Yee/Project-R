@@ -1,6 +1,7 @@
 #include "AbilitySystem/Effects/ProjectRGameplayEffect_Weaken.h"
 #include "AbilitySystem/Effects/ProjectRGameplayEffect_BattleShout.h"
 #include "AbilitySystem/ProjectRAttributeSet.h"
+#include "GameplayEffectComponents/TargetTagsGameplayEffectComponent.h"
 #include "ProjectRGameplayTags.h"
 
 UProjectRGameplayEffect_Weaken::UProjectRGameplayEffect_Weaken()
@@ -17,6 +18,12 @@ UProjectRGameplayEffect_Weaken::UProjectRGameplayEffect_Weaken()
 	StackLimitCount = 1;
 	StackDurationRefreshPolicy = EGameplayEffectStackingDurationPolicy::RefreshOnSuccessfulApplication;
 	GEComponents.Add(CreateDefaultSubobject<UProjectRShoutRequirements>(TEXT("ShoutRequirements")));
+
+	FInheritedTagContainer Tags;
+	Tags.AddTag(ProjectRGameplayTags::Status_Weaken);
+	auto* TargetTags = CreateDefaultSubobject<UTargetTagsGameplayEffectComponent>(TEXT("TargetTags"));
+	TargetTags->SetAndApplyTargetTagChanges(Tags);
+	GEComponents.Add(TargetTags);
 
 	FSetByCallerFloat DamageRate;
 	DamageRate.DataTag = ProjectRGameplayTags::SetByCaller_BaseDamageRate;

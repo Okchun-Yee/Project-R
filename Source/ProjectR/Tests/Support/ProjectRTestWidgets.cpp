@@ -19,6 +19,14 @@ UProjectRTestExtraDamageEffect::UProjectRTestExtraDamageEffect()
 #include "Components/CanvasPanel.h"
 #include "Components/SizeBox.h"
 
+UProjectRTestTimedIconWidget* UProjectRTestHealthBarWidget::AddWeakenIcon()
+{
+	auto* Icon = NewObject<UProjectRTestTimedIconWidget>(this);
+	Icon->Configure(ProjectRGameplayTags::Status_Weaken, true);
+	WeakenIcon = Icon;
+	return Icon;
+}
+
 void UProjectRTestHealthBarWidget::CreateTestControls()
 {
 	HealthBar = NewObject<UProgressBar>(this);
