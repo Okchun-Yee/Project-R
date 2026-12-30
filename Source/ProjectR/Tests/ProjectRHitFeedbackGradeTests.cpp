@@ -32,8 +32,9 @@ namespace ProjectRHitFeedbackGradeTests
 {
 using namespace ProjectRGameplayTags;
 
-constexpr const TCHAR* SparkPath = TEXT("/Game/ProjectR/Vfx/NS_HitSpark.NS_HitSpark");
-constexpr const TCHAR* ImpactPath = TEXT("/Game/ProjectR/Vfx/NS_HitImpact_Basic.NS_HitImpact_Basic");
+constexpr const TCHAR* SparkPath = TEXT("/Game/ProjectR/Vfx/Niagara/NS_HitSpark.NS_HitSpark");
+// Any second system works here. No grade uses an impact effect until the new one is made.
+constexpr const TCHAR* ImpactPath = TEXT("/Game/Sparks_Embers/Niagara/NS_Sparks01.NS_Sparks01");
 
 FProjectRHitFeedbackRow MakeRow(float Stop, float Flash, const FLinearColor& Color, float Scale)
 {
@@ -67,7 +68,7 @@ struct FFeedbackLogs : FOutputDevice
 			{
 				++SparkLines;
 				if (FCString::Strstr(Message, TEXT(": system NS_HitSpark,"))) { ++Sparks; }
-				if (FCString::Strstr(Message, TEXT(": system NS_HitImpact_Basic,"))) { ++Impacts; }
+				if (FCString::Strstr(Message, TEXT(": system NS_Sparks01,"))) { ++Impacts; }
 			}
 		}
 	}
@@ -483,17 +484,8 @@ bool FProjectRHitFeedbackCsvTest::RunTest(const FString& Parameters)
 			}
 			Expected.SparkVfx = LoadObject<UNiagaraSystem>(nullptr, SparkPath);
 			TestNotNull(TEXT("Required spark asset loads"), Expected.SparkVfx.Get());
-			if (Names[Index] == TEXT("Heavy") || Names[Index] == TEXT("Ultimate"))
-			{
-				Expected.ImpactVfx = LoadObject<UNiagaraSystem>(nullptr, ImpactPath);
-				Expected.ImpactScale = Names[Index] == TEXT("Ultimate") ? 1.5f : 1.f;
-				TestNotNull(TEXT("Required impact asset loads"), Expected.ImpactVfx.Get());
-				TestEqual(TEXT("CSV impact asset path"), GetPathNameSafe(Row->ImpactVfx.Get()), FString(ImpactPath));
-			}
-			else
-			{
-				TestNull(TEXT("Grade has no impact system"), Row->ImpactVfx.Get());
-			}
+			Expected.ImpactScale = Names[Index] == TEXT("Ultimate") ? 1.5f : 1.f;
+			TestNull(TEXT("Grade has no impact system"), Row->ImpactVfx.Get());
 			CheckRow(*this, *Row, Expected);
 			TestEqual(TEXT("CSV spark asset path"), GetPathNameSafe(Row->SparkVfx.Get()), FString(SparkPath));
 		}

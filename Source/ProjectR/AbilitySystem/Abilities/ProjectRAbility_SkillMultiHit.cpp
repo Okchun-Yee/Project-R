@@ -42,6 +42,7 @@ void UProjectRAbility_SkillMultiHit::OnHitInterval()
 	{
 		const FVector Origin = Avatar->GetActorLocation();
 		const FVector Forward = Avatar->GetActorForwardVector().GetSafeNormal2D();
+		PlayAreaVfx(Reach, Values->Angle);
 		const TArray<FHitResult> Hits = FindTargetsInArea(Origin, Forward, Reach, Values->Angle);
 #if ENABLE_DRAW_DEBUG
 		if (bDrawHitArea)

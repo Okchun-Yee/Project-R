@@ -7,6 +7,8 @@
 #include "AbilitySystem/Abilities/ProjectRAbility_SkillCharge.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_SkillLeap.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_SkillGuard.h"
+#include "AbilitySystem/Abilities/ProjectRAbility_SkillMultiHit.h"
+#include "AbilitySystem/Abilities/ProjectRAbility_SkillShout.h"
 #include "ProjectRTestSkills.generated.h"
 
 // Exist for automation tests only because the skill base class is abstract.
@@ -49,6 +51,40 @@ struct FProjectRSkillVfxRecord
 	TArray<FVector> ImpactLocations;
 	TArray<FRotator> ImpactRotations;
 	TFunction<void()> OnImpact;
+	TArray<float> AreaRadii;
+	TArray<float> AreaAngles;
+	TFunction<void()> OnArea;
+	void RecordArea(float Radius, float AngleDegrees);
+};
+
+UCLASS(NotBlueprintable, Transient)
+class UProjectRAbility_ConeVfx_Test : public UProjectRAbility_SkillCone
+{
+	GENERATED_BODY()
+public:
+	FProjectRSkillVfxRecord Vfx;
+protected:
+	virtual void PlayAreaVfx(float Radius, float AngleDegrees) override;
+};
+
+UCLASS(NotBlueprintable, Transient)
+class UProjectRAbility_MultiHitVfx_Test : public UProjectRAbility_SkillMultiHit
+{
+	GENERATED_BODY()
+public:
+	FProjectRSkillVfxRecord Vfx;
+protected:
+	virtual void PlayAreaVfx(float Radius, float AngleDegrees) override;
+};
+
+UCLASS(NotBlueprintable, Transient)
+class UProjectRAbility_ShoutVfx_Test : public UProjectRAbility_SkillShout
+{
+	GENERATED_BODY()
+public:
+	FProjectRSkillVfxRecord Vfx;
+protected:
+	virtual void PlayAreaVfx(float Radius, float AngleDegrees) override;
 };
 
 UCLASS(NotBlueprintable, Transient)

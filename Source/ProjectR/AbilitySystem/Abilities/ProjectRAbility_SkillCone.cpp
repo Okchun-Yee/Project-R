@@ -17,6 +17,7 @@ void UProjectRAbility_SkillCone::OnHitWindowBegin()
 
 	const FVector Start = Avatar->GetActorLocation();
 	const FVector Forward = Avatar->GetActorForwardVector().GetSafeNormal2D();
+	PlayAreaVfx(Reach, Values->Angle);
 	const TArray<FHitResult> Hits = FindTargetsInArea(Start, Forward, Reach, Values->Angle);
 
 #if ENABLE_DRAW_DEBUG

@@ -6,6 +6,7 @@
 #include "AbilitySystem/ProjectRSkillModifierComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "Components/AudioComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -392,6 +393,30 @@ void UProjectRAbility_Skill::StopCastSound()
 		}
 	}
 	ActiveCastSound = nullptr;
+}
+
+void UProjectRAbility_Skill::PlayAreaVfx(float Radius, float AngleDegrees)
+{
+	if (!AreaVfx || !(Radius > 0.f) || !(AngleDegrees > 0.f)) { return; }
+	const AActor* Avatar = GetAvatarActorFromActorInfo();
+	if (!IsValid(Avatar)) { return; }
+	UWorld* World = Avatar->GetWorld();
+	if (!IsValid(World)) { return; }
+
+	FVector Feet = Avatar->GetActorLocation();
+	if (const ACharacter* Character = Cast<ACharacter>(Avatar))
+	{
+		Feet.Z -= Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	}
+	const FRotator Rotation(0.f, Avatar->GetActorRotation().Yaw, 0.f);
+	UNiagaraComponent* Effect = UNiagaraFunctionLibrary::SpawnSystemAtLocation(World, AreaVfx,
+		Feet + Rotation.RotateVector(AreaVfxLocationOffset), Rotation, FVector::OneVector, true, false);
+	if (IsValid(Effect))
+	{
+		Effect->SetVariableFloat(AreaRangeParameter, Radius);
+		Effect->SetVariableFloat(AreaAngleParameter, FMath::Min(AngleDegrees, 360.f));
+		Effect->Activate();
+	}
 }
 
 void UProjectRAbility_Skill::PlayImpactVfx(const FVector& Location, const FRotator& Rotation)

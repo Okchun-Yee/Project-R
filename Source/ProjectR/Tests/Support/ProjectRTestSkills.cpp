@@ -13,6 +13,32 @@ UProjectRGameplayEffect_TestSkillOnHitHealth::UProjectRGameplayEffect_TestSkillO
 	Modifier.ModifierMagnitude = FGameplayEffectModifierMagnitude(Magnitude);
 }
 
+void FProjectRSkillVfxRecord::RecordArea(float Radius, float AngleDegrees)
+{
+	Calls.Add(TEXT("Area"));
+	AreaRadii.Add(Radius);
+	AreaAngles.Add(AngleDegrees);
+	if (OnArea) { OnArea(); }
+}
+
+void UProjectRAbility_ConeVfx_Test::PlayAreaVfx(float Radius, float AngleDegrees)
+{
+	Vfx.RecordArea(Radius, AngleDegrees);
+	Super::PlayAreaVfx(Radius, AngleDegrees);
+}
+
+void UProjectRAbility_MultiHitVfx_Test::PlayAreaVfx(float Radius, float AngleDegrees)
+{
+	Vfx.RecordArea(Radius, AngleDegrees);
+	Super::PlayAreaVfx(Radius, AngleDegrees);
+}
+
+void UProjectRAbility_ShoutVfx_Test::PlayAreaVfx(float Radius, float AngleDegrees)
+{
+	Vfx.RecordArea(Radius, AngleDegrees);
+	Super::PlayAreaVfx(Radius, AngleDegrees);
+}
+
 void UProjectRAbility_Vfx_Test::OnCastConfirmed()
 {
 	Super::OnCastConfirmed();

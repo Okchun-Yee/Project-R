@@ -42,6 +42,14 @@ void UProjectRAbility_SkillShout::OnHitWindowBegin()
 	UAbilitySystemComponent* ASC = GetAbilitySystemComponentFromActorInfo();
 	if (!ASC || ASC->HasMatchingGameplayTag(State_Dead)) { return; }
 
+	const FProjectRSkillRow* Values = GetActiveValues();
+	const float Radius = Values ? Values->Range * Values->SizeScale : 0.f;
+	const AActor* Avatar = GetAvatarActorFromActorInfo();
+	if (Avatar && Radius > 0.f)
+	{
+		PlayAreaVfx(Radius, 360.f);
+	}
+
 	FGameplayEffectContextHandle Context = ASC->MakeEffectContext();
 	Context.AddSourceObject(this);
 	FGameplayEffectSpec Buff(GetDefault<UProjectRGameplayEffect_BattleShout>(), Context, GetAbilityLevel());
@@ -57,9 +65,6 @@ void UProjectRAbility_SkillShout::OnHitWindowBegin()
 	}
 
 	int32 TargetCount = 0;
-	const FProjectRSkillRow* Values = GetActiveValues();
-	const float Radius = Values ? Values->Range * Values->SizeScale : 0.f;
-	const AActor* Avatar = GetAvatarActorFromActorInfo();
 	if (Avatar && Radius > 0.f)
 	{
 		const FVector Origin = Avatar->GetActorLocation();

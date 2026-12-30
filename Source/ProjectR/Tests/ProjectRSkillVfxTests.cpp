@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include <atomic>
 #include "AIController.h"
+#include "Animation/AnimMontage.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "AbilitySystem/Abilities/ProjectRAbility_Dodge.h"
 #include "AbilitySystem/Effects/ProjectRGameplayEffect_Damage.h"
@@ -114,6 +115,17 @@ struct TFixture
 			Payload.TargetData.Add(Location);
 		}
 		return ASC->HandleGameplayEvent(Tag, &Payload);
+	}
+
+	void BeginHitWindow()
+	{
+		// Give the fallback phase a matching montage identity for the gameplay event.
+		auto* Montage = NewObject<UAnimMontage>(Skill);
+		FindFProperty<FObjectPropertyBase>(Skill->GetClass(), TEXT("ActionPhaseMontage"))->SetObjectPropertyValue_InContainer(Skill, Montage);
+		FGameplayEventData Payload;
+		Payload.EventTag = Event_Montage_HitWindowBegin;
+		Payload.OptionalObject = Montage;
+		ASC->HandleGameplayEvent(Payload.EventTag, &Payload);
 	}
 
 	void Start(FVector Offset = FVector(600.f, 0.f, 0.f))
@@ -435,6 +447,97 @@ bool FProjectRSkillVfxEmptyTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Empty impact slot still follows landing hook"), F.Skill->Vfx.ImpactLocations.Num(), 1);
 	TestFalse(TEXT("Empty slots do not alter ability lifetime"), F.Skill->IsActive());
 	TestEqual(TEXT("Empty slots produce no warnings"), Warnings.GetCount(), 0);
+	return true;
+}
+
+IMPLEMENT_COMPLEX_AUTOMATION_TEST(FProjectRSkillAreaConeTest, "ProjectR.Combat.SkillVfx.Area.Cone", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+void FProjectRSkillAreaConeTest::GetTests(TArray<FString>& Names, TArray<FString>& Commands) const
+{
+	const TArray<FString> Cases = {TEXT("WithTarget"), TEXT("WithoutTarget"), TEXT("RangeModifier"), TEXT("CanceledBeforeWindow"), TEXT("EmptySlot")};
+	Names.Append(Cases); Commands.Append(Cases);
+}
+bool FProjectRSkillAreaConeTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectRSkillVfxTests;
+	TFixture<UProjectRAbility_ConeVfx_Test> F;
+	F.Row().SizeScale = 1.5f;
+	F.Row().Angle = 110.f;
+	const bool bModified = Parameters == TEXT("RangeModifier");
+	if (bModified) { F.Modifier(EProjectRSkillStat::Range, 0.5f); }
+	auto* Target = Parameters == TEXT("WithTarget") ? F.Spawn(FVector(300.f, 0.f, 0.f)) : nullptr;
+	auto& Vfx = F.Skill->Vfx;
+	F.Start();
+	TestTrue(TEXT("Aimed cone committed"), F.Skill->WasCommittedThisActivation());
+	TestEqual(TEXT("No area on confirmation"), Vfx.AreaRadii.Num(), 0);
+	if (Parameters == TEXT("CanceledBeforeWindow"))
+	{
+		F.ASC->CancelAbilityHandle(F.Handle);
+		TestFalse(TEXT("Cone canceled"), F.Skill->IsActive());
+		F.BeginHitWindow();
+		F.TestWorld.Advance(2.1f);
+		TestEqual(TEXT("Late window cannot play an area"), Vfx.AreaRadii.Num(), 0);
+		return true;
+	}
+
+	float HealthAtArea = 0.f;
+	if (Target) { Vfx.OnArea = [&] { HealthAtArea = F.Health(Target); }; }
+	if (Parameters == TEXT("EmptySlot"))
+	{
+		FWarningCounter Warnings;
+		F.BeginHitWindow();
+		TestEqual(TEXT("Empty area slot is silent"), Warnings.GetCount(), 0);
+	}
+	else { F.BeginHitWindow(); }
+	Vfx.OnArea = nullptr;
+	if (!TestEqual(TEXT("One area per cone window"), Vfx.AreaRadii.Num(), 1)) { return false; }
+	TestEqual(TEXT("Final range times size"), Vfx.AreaRadii[0], bModified ? 1350.f : 900.f);
+	TestEqual(TEXT("Full row angle"), Vfx.AreaAngles[0], 110.f);
+	if (Target)
+	{
+		TestEqual(TEXT("Area precedes damage"), HealthAtArea, 100.f);
+		TestEqual(TEXT("Cone dealt damage"), F.Health(Target), 85.f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectRSkillAreaMultiHitTest, "ProjectR.Combat.SkillVfx.Area.MultiHit", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectRSkillAreaMultiHitTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectRSkillVfxTests;
+	TFixture<UProjectRAbility_MultiHitVfx_Test> F;
+	F.Row().Angle = 120.f;
+	F.Row().SizeScale = 1.5f;
+	F.Send(Event_Input_Skill_E);
+	const auto& Vfx = F.Skill->Vfx;
+	F.TestWorld.Advance(0.03f);
+	TestEqual(TEXT("No area before first interval"), Vfx.AreaRadii.Num(), 0);
+	for (int32 Hit = 1; Hit <= 5; ++Hit)
+	{
+		F.TestWorld.Advance(0.4f);
+		if (!TestEqual(TEXT("One area per interval"), Vfx.AreaRadii.Num(), Hit)) { return false; }
+		TestEqual(TEXT("Hit reach"), Vfx.AreaRadii.Last(), 900.f);
+		TestEqual(TEXT("Hit angle"), Vfx.AreaAngles.Last(), 120.f);
+	}
+	F.TestWorld.Advance(0.5f);
+	TestEqual(TEXT("No area after final hit"), Vfx.AreaRadii.Num(), 5);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectRSkillAreaShoutTest, "ProjectR.Combat.SkillVfx.Area.Shout", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectRSkillAreaShoutTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectRSkillVfxTests;
+	TFixture<UProjectRAbility_ShoutVfx_Test> F;
+	F.Row().Angle = 90.f;
+	F.Row().SizeScale = 1.5f;
+	F.Send(Event_Input_Skill_E);
+	const auto& Vfx = F.Skill->Vfx;
+	TestEqual(TEXT("No area before shout window"), Vfx.AreaRadii.Num(), 0);
+	F.BeginHitWindow();
+	F.BeginHitWindow();
+	if (!TestEqual(TEXT("Repeated window cannot repeat the shout"), Vfx.AreaRadii.Num(), 1)) { return false; }
+	TestEqual(TEXT("Shout radius"), Vfx.AreaRadii[0], 900.f);
+	TestEqual(TEXT("Shout always covers a full circle"), Vfx.AreaAngles[0], 360.f);
 	return true;
 }
 #endif

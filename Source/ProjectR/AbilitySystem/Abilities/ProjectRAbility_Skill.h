@@ -54,6 +54,7 @@ protected:
 	virtual void PlayCastSound();
 	virtual void StopCastSound();
 	virtual void PlayImpactVfx(const FVector& Location, const FRotator& Rotation);
+	virtual void PlayAreaVfx(float Radius, float AngleDegrees);
 	virtual void OnHitWindowBegin() override;
 	virtual void OnHitWindowEnd() override;
 	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility, bool bWasCancelled) override;
@@ -87,6 +88,17 @@ protected:
 	FVector ImpactVfxLocationOffset = FVector::ZeroVector;
 	UPROPERTY(EditDefaultsOnly, Category="VFX")
 	FRotator ImpactVfxRotationOffset = FRotator::ZeroRotator;
+
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	TObjectPtr<UNiagaraSystem> AreaVfx;
+	// Offset from the feet in the caster's yaw frame.
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	FVector AreaVfxLocationOffset = FVector::ZeroVector;
+	// Niagara user floats for reach in centimeters and full angle in degrees.
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	FName AreaRangeParameter = TEXT("SkillRange");
+	UPROPERTY(EditDefaultsOnly, Category="VFX")
+	FName AreaAngleParameter = TEXT("SkillAngle");
 
 	// A montage Play Sound notify leaves no component for us to stop on cancellation.
 	UPROPERTY(EditDefaultsOnly, Category="Sound")
