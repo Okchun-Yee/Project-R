@@ -10,6 +10,13 @@
 #include "GameFramework/RootMotionSource.h"
 #include "ProjectRCharacterBase.h"
 
+FProjectRAimShape UProjectRAbility_SkillCharge::GetAimShape() const
+{
+	const TOptional<FProjectRSkillRow> Values = GetCurrentFinalValues();
+	if (!Values.IsSet()) { return {}; }
+	return {EProjectRAimShape::Line, Values->Range, 0.f, GetScaledHitRadius(*Values)};
+}
+
 void UProjectRAbility_SkillCharge::StartCastActionPhase()
 {
 	ChargingCharacter = Cast<ACharacter>(GetAvatarActorFromActorInfo());
@@ -19,7 +26,7 @@ void UProjectRAbility_SkillCharge::StartCastActionPhase()
 		ChargeDirection = ChargingCharacter->GetActorForwardVector().GetSafeNormal2D();
 		ChargeStart = PreviousLocation = ChargingCharacter->GetActorLocation();
 		ChargeDistance = Values->Range;
-		ActiveHitRadius = FMath::Max(0.f, HitRadius * Values->SizeScale);
+		ActiveHitRadius = GetScaledHitRadius(*Values);
 		MovementTask = UAbilityTask_ApplyRootMotionConstantForce::ApplyRootMotionConstantForce(
 			this, TEXT("ShieldCharge"), ChargeDirection, ChargeSpeed, ChargeDistance / ChargeSpeed,
 			false, nullptr, ERootMotionFinishVelocityMode::SetVelocity, FVector::ZeroVector, 0.f, false);

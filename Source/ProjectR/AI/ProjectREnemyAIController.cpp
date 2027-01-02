@@ -1,6 +1,8 @@
 #include "AI/ProjectREnemyAIController.h"
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
+#include "AbilitySystem/ProjectRAttributeSet.h"
+#include "GameplayEffect.h"
 #include "Components/StateTreeAIComponent.h"
 #include "Enemy/ProjectREnemy.h"
 #include "Enemy/ProjectREnemyData.h"
@@ -38,6 +40,7 @@ void AProjectREnemyAIController::OnPossess(APawn* InPawn)
 {
 	Super::OnPossess(InPawn);
 	if (!InPawn || GetPawn() != InPawn) { return; }
+	ResetHitChase();
 	const ACharacter* EnemyCharacter = Cast<ACharacter>(InPawn);
 	const UCharacterMovementComponent* Movement = EnemyCharacter ? EnemyCharacter->GetCharacterMovement() : nullptr;
 	DefaultMoveSpeed = Movement ? Movement->MaxWalkSpeed : 0.f;
@@ -55,6 +58,7 @@ void AProjectREnemyAIController::OnPossess(APawn* InPawn)
 			.AddUObject(this, &ThisClass::OnDeadTagChanged);
 		HitStunTagHandle = ASC->RegisterGameplayTagEvent(Status_HitStun, EGameplayTagEventType::NewOrRemoved)
 			.AddUObject(this, &ThisClass::OnHitStunTagChanged);
+		EffectAppliedHandle = ASC->OnGameplayEffectAppliedDelegateToSelf.AddUObject(this, &ThisClass::OnEffectApplied);
 		OnDeadTagChanged(State_Dead, ASC->GetTagCount(State_Dead));
 	}
 	const UProjectREnemyData* Data = GetEnemyData();
@@ -101,7 +105,10 @@ void AProjectREnemyAIController::UnregisterPawnTags()
 	{
 		ASC->RegisterGameplayTagEvent(State_Dead, EGameplayTagEventType::NewOrRemoved).Remove(DeadTagHandle);
 		ASC->RegisterGameplayTagEvent(Status_HitStun, EGameplayTagEventType::NewOrRemoved).Remove(HitStunTagHandle);
+		ASC->OnGameplayEffectAppliedDelegateToSelf.Remove(EffectAppliedHandle);
 	}
+	EffectAppliedHandle.Reset();
+	ResetHitChase();
 	DeadTagHandle.Reset();
 	HitStunTagHandle.Reset();
 	RegisteredASC.Reset();
@@ -172,6 +179,7 @@ void AProjectREnemyAIController::StopEnemyLogic(const FString& Reason)
 	PausedMoveRequest = FAIRequestID::InvalidRequest;
 	StateTreeComponent->StopLogic(Reason);
 	StopMovement();
+	ResetHitChase();
 	Target.Reset();
 	TargetDistance = 0.f;
 	bInAttackRange = false;
@@ -190,12 +198,42 @@ bool AProjectREnemyAIController::IsUsableTarget(AActor* Candidate) const
 	return !ASC || !ASC->HasMatchingGameplayTag(State_Dead);
 }
 
+void AProjectREnemyAIController::ResetHitChase()
+{
+	HitAttacker.Reset();
+	ChaseEndTime = 0.0;
+}
+
+void AProjectREnemyAIController::OnEffectApplied(UAbilitySystemComponent* Source, const FGameplayEffectSpec& Spec,
+	FActiveGameplayEffectHandle Handle)
+{
+	const UProjectREnemyData* Data = GetEnemyData();
+	if (bStoppedForDeath || !Data || Data->DetectionRadius <= 0.f || Data->HitChaseDuration <= 0.f) { return; }
+	// Instant effects have already executed and the attribute set has consumed IncomingDamage.
+	const auto* Damage = Spec.GetModifiedAttribute(UProjectRAttributeSet::GetIncomingDamageAttribute());
+	if (!Damage || Damage->TotalMagnitude <= 0.f) { return; }
+	AActor* Attacker = IsValid(Source) ? Source->GetAvatarActor() : nullptr;
+	if (!IsUsableTarget(Attacker)) { return; }
+	HitAttacker = Attacker;
+	ChaseEndTime = GetWorld()->GetTimeSeconds() + Data->HitChaseDuration;
+}
+
 void AProjectREnemyAIController::UpdateTarget()
 {
 	AActor* Previous = Target.Get();
 	AActor* Candidate = nullptr;
 	const UProjectREnemyData* Data = GetEnemyData();
-	if (Data && Data->DetectionRadius > 0.f && !bStoppedForDeath)
+	const bool bDetect = Data && Data->DetectionRadius > 0.f && !bStoppedForDeath;
+	if (bDetect && Data->HitChaseDuration > 0.f && GetWorld()->GetTimeSeconds() < ChaseEndTime
+		&& IsUsableTarget(HitAttacker.Get()))
+	{
+		Candidate = HitAttacker.Get();
+	}
+	else
+	{
+		ResetHitChase();
+	}
+	if (bDetect && !Candidate)
 	{
 		for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 		{

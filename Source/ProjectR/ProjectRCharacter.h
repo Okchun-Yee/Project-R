@@ -7,6 +7,7 @@
 #include "ProjectRCharacter.generated.h"
 
 class UAnimMontage;
+class UProjectRAimIndicatorComponent;
 class UCameraComponent;
 class UProjectRCharacterData;
 class USpringArmComponent;
@@ -35,6 +36,9 @@ private:
 
 	UPROPERTY(VisibleAnywhere, Category="Movement")
 	TObjectPtr<UProjectRMoveCommandComponent> MoveCommandComponent;
+
+	UPROPERTY(VisibleAnywhere, Category="Abilities")
+	TObjectPtr<UProjectRAimIndicatorComponent> AimIndicatorComponent;
 
 	/** Top down camera */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components", meta = (AllowPrivateAccess = "true"))
@@ -77,6 +81,8 @@ public:
 	void SetCharacterData(const UProjectRCharacterData* InData);
 	const UProjectRCharacterData* GetCharacterData() const { return CharacterData.Get(); }
 	UAnimMontage* GetDeathMontage() const;
+
+	UProjectRAimIndicatorComponent* GetAimIndicatorComponent() const { return AimIndicatorComponent.Get(); }
 
 	/** Initialization */
 	virtual void BeginPlay() override;

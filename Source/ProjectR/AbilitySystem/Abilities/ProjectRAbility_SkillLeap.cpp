@@ -1,7 +1,6 @@
 #include "AbilitySystem/Abilities/ProjectRAbility_SkillLeap.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
 #include "Abilities/Tasks/AbilityTask_ApplyRootMotionJumpForce.h"
-#include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Components/CapsuleComponent.h"
@@ -12,27 +11,16 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/RootMotionSource.h"
-#include "NavigationSystem.h"
 #include "ProjectRGameplayTags.h"
 #include "TimerManager.h"
 
 using namespace ProjectRGameplayTags;
 
-void UProjectRAbility_SkillLeap::ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData)
+FProjectRAimShape UProjectRAbility_SkillLeap::GetAimShape() const
 {
-	Super::ActivateAbility(Handle, ActorInfo, ActivationInfo, TriggerEventData);
-	if (!IsActive() || WasCommittedThisActivation()) { return; }
-	// UE multicast delegates broadcast in reverse registration order. Register last
-	// so the location is captured before the base's exact-event confirm listener.
-	UAbilityTask_WaitGameplayEvent* Confirm = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, Event_Input_Confirm, nullptr, true, true);
-	Confirm->EventReceived.AddDynamic(this, &UProjectRAbility_SkillLeap::CaptureConfirm);
-	Confirm->ReadyForActivation();
-}
-
-void UProjectRAbility_SkillLeap::CaptureConfirm(FGameplayEventData Payload)
-{
-	FVector Point;
-	if (GetEventLocation(Payload, Point)) { ConfirmPoint = Point; }
+	const TOptional<FProjectRSkillRow> Values = GetCurrentFinalValues();
+	if (!Values.IsSet()) { return {}; }
+	return {EProjectRAimShape::Circle, Values->Range, 0.f, 0.f, GetScaledImpactRadius(*Values)};
 }
 
 void UProjectRAbility_SkillLeap::StartCastActionPhase()
@@ -48,20 +36,12 @@ void UProjectRAbility_SkillLeap::StartCastActionPhase()
 		return;
 	}
 	const FVector Start = LeapingCharacter->GetActorLocation();
-	FVector Offset = ConfirmPoint.IsSet() ? ConfirmPoint.GetValue() - Start : FVector::ZeroVector;
-	Offset.Z = 0.f;
-	const bool bInPlace = Offset.IsNearlyZero();
-	FVector Landing = Start + Offset.GetClampedToMaxSize(FMath::Max(0.f, Values->Range));
-	// An absent/overlapping click must remain an in-place jump even near a nav edge.
+	bool bInPlace = true, bProjected = false;
+	// Auto-cast leaps previously skipped the input listener and always jumped in place.
+	const FVector Landing = bCastOnActivate ? Start : ResolveGroundPoint(Start, Values->Range, NavSearchExtent, bInPlace, bProjected);
 	if (!bInPlace)
 	{
-		UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
-		FNavLocation Projected;
-		if (Navigation && Navigation->ProjectPointToNavigation(Landing, Projected, FVector(FMath::Max(0.f, NavSearchExtent))))
-		{
-			Landing = Projected.Location;
-		}
-		else { UE_LOG(LogProjectRAbility, Log, TEXT("Leap navigation projection unavailable; using clamped point %s"), *Landing.ToCompactString()); }
+		if (!bProjected) { UE_LOG(LogProjectRAbility, Log, TEXT("Leap navigation projection unavailable; using clamped point %s"), *Landing.ToCompactString()); }
 		FacePoint(Landing);
 	}
 	else { UE_LOG(LogProjectRAbility, Log, TEXT("Leap has no horizontal target; jumping in place")); }
@@ -118,7 +98,7 @@ void UProjectRAbility_SkillLeap::OnLeapFinished()
 	const FVector Start = LeapingCharacter->GetActorLocation();
 	const FVector Feet = Start - FVector::UpVector * LeapingCharacter->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 	PlayImpactVfx(Feet, FRotator(0.f, LeapingCharacter->GetActorRotation().Yaw, 0.f));
-	const float Radius = FMath::Max(0.f, ImpactRadius * Values->SizeScale);
+	const float Radius = GetScaledImpactRadius(*Values);
 	const TArray<FHitResult> Hits = FindTargetsInArea(Start, LeapingCharacter->GetActorForwardVector(), Radius, 360.f);
 #if ENABLE_DRAW_DEBUG
 	if (bDrawHitArea) { DrawDebugSphere(GetWorld(), Start, Radius, 32, FColor::Red, false, 1.f); }
@@ -162,7 +142,6 @@ void UProjectRAbility_SkillLeap::ResetRuntimeState()
 	Super::ResetRuntimeState();
 	LeapingCharacter = nullptr;
 	LeapCapsule = nullptr;
-	ConfirmPoint.Reset();
 	bActionFinished = false;
 }
 

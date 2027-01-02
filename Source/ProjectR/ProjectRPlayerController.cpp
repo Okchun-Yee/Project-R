@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "ProjectRPlayerController.h"
+#include "Combat/ProjectRAimIndicatorComponent.h"
 #include "Input/ProjectRInputRouterComponent.h"
 #include "GameFramework/Pawn.h"
 #include "Movement/ProjectRMoveCommandComponent.h"
@@ -156,6 +157,17 @@ void AProjectRPlayerController::OnSetDestinationReleased()
 		}
 	}
 	FollowTime = 0.f;
+}
+
+void AProjectRPlayerController::PlayerTick(float DeltaTime)
+{
+	Super::PlayerTick(DeltaTime);
+	const AProjectRCharacter* ProjectRCharacter = Cast<AProjectRCharacter>(GetPawn());
+	UProjectRAimIndicatorComponent* Indicator = ProjectRCharacter ? ProjectRCharacter->GetAimIndicatorComponent() : nullptr;
+	if (!Indicator || !Indicator->IsAiming()) { return; }
+
+	const AActor* Target = GetCombatInputTarget();
+	Indicator->SetAimLocation(Target ? Target->GetActorLocation() : GetCombatInputLocation());
 }
 
 FVector AProjectRPlayerController::GetCombatInputLocation() const

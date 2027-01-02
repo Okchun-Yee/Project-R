@@ -1,7 +1,5 @@
 #include "AbilitySystem/ProjectRGameplayAbility.h"
-#include "GenericTeamAgentInterface.h"
 #include "AbilitySystem/Effects/ProjectRGameplayEffect_Damage.h"
-#include "AbilitySystemGlobals.h"
 #include "Abilities/GameplayAbilityTargetTypes.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
 #include "AbilitySystem/Effects/ProjectRGameplayEffect_Cooldown.h"
@@ -15,26 +13,18 @@
 #include "Engine/HitResult.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/Pawn.h"
-#include "Kismet/GameplayStatics.h"
-#include "Sound/SoundBase.h"
 #include "ProjectRCharacterBase.h"
 
 using namespace ProjectRGameplayTags;
 
 bool UProjectRGameplayAbility::IsHostile(const AActor* Target) const
 {
-	if (!IsValid(Target)) { return false; }
-	const IGenericTeamAgentInterface* SourceTeam = Cast<IGenericTeamAgentInterface>(GetAvatarActorFromActorInfo());
-	const IGenericTeamAgentInterface* TargetTeam = Cast<IGenericTeamAgentInterface>(Target);
-	return SourceTeam && TargetTeam && SourceTeam->GetGenericTeamId() != FGenericTeamId::NoTeam
-		&& TargetTeam->GetGenericTeamId() != FGenericTeamId::NoTeam
-		&& SourceTeam->GetGenericTeamId() != TargetTeam->GetGenericTeamId();
+	return ProjectRDamage::IsHostile(GetAvatarActorFromActorInfo(), Target);
 }
 
 bool UProjectRGameplayAbility::IsDead(AActor* Target) const
 {
-	const UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
-	return TargetASC && TargetASC->HasMatchingGameplayTag(State_Dead);
+	return ProjectRDamage::IsDead(Target);
 }
 
 void UProjectRGameplayAbility::FacePoint(const FVector& Point)
@@ -67,57 +57,59 @@ bool UProjectRGameplayAbility::GetEventLocation(const FGameplayEventData& Payloa
 	return false;
 }
 
+FGameplayEffectSpecHandle UProjectRGameplayAbility::MakeDamageSpec(float DamageAmount)
+{
+	FGameplayEffectSpecHandle Spec = MakeOutgoingGameplayEffectSpec(UProjectRGameplayEffect_Damage::StaticClass(), GetAbilityLevel());
+	if (Spec.IsValid())
+	{
+		Spec.Data->SetSetByCallerMagnitude(SetByCaller_Damage, DamageAmount);
+	}
+	return Spec;
+}
+
+void UProjectRGameplayAbility::CaptureFeedback(FProjectRDamagePayload& Payload)
+{
+	if (const FProjectRHitFeedbackRow* Row = FindHitFeedback(Payload.FeedbackGrade))
+	{
+		Payload.Feedback = *Row;
+		Payload.bHasFeedback = true;
+	}
+}
+
+FProjectRDamagePayload UProjectRGameplayAbility::MakeDamagePayload(float DamageAmount)
+{
+	FProjectRDamagePayload Payload;
+	Payload.SourceASC = GetAbilitySystemComponentFromActorInfo();
+	Payload.SkillHitState = SkillHitState;
+	Payload.DamageSpec = MakeDamageSpec(DamageAmount);
+	CaptureFeedback(Payload);
+	return Payload;
+}
+
 TArray<AActor*> UProjectRGameplayAbility::ApplyDamageToHits(TConstArrayView<FHitResult> Hits, float DamageAmount, bool bPlayHitStop)
 {
-	AActor* Avatar = GetAvatarActorFromActorInfo();
-	// A multi sweep reports components, so two colliders on one actor can yield two hits.
-	TSet<AActor*> HitActors;
+	FProjectRDamagePayload Payload;
+	Payload.SourceASC = GetAbilitySystemComponentFromActorInfo();
+	Payload.SkillHitState = SkillHitState;
 	TArray<FHitResult> DamagedHits;
-	TArray<AActor*> DamagedActors;
-	FGameplayEffectSpecHandle DamageSpec;
-	for (const FHitResult& Hit : Hits)
+	TArray<AActor*> DamagedActors = Payload.ApplyDamageWithSpec(Hits, DamagedHits, [this, DamageAmount]
 	{
-		AActor* Target = Hit.GetActor();
-		if (!IsValid(Target) || HitActors.Contains(Target))
+		return MakeDamageSpec(DamageAmount);
+	});
+	// Resolve only after a character was damaged so misses and blocked hits never warn.
+	if (!DamagedHits.IsEmpty())
+	{
+		CaptureFeedback(Payload);
+		Payload.PlayFeedback(DamagedHits, bPlayHitStop, [this](float Duration)
 		{
-			continue;
-		}
-		HitActors.Add(Target);
-		if (!IsHostile(Target) || IsDead(Target))
-		{
-			continue;
-		}
-		UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
-		if (!TargetASC)
-		{
-			continue;
-		}
-		// Reuse one source-context spec across targets; target requirements stay in the GE.
-		if (!DamageSpec.IsValid())
-		{
-			DamageSpec = MakeOutgoingGameplayEffectSpec(UProjectRGameplayEffect_Damage::StaticClass(), GetAbilityLevel());
-			if (!DamageSpec.IsValid())
+			if (!IsActive() || Duration <= 0.f) { return; }
+			if (const AProjectRCharacterBase* Avatar = Cast<AProjectRCharacterBase>(GetAvatarActorFromActorInfo()))
 			{
-				break;
+				Avatar->GetHitFeedbackComponent()->StartHitStop(Duration);
+				bStartedAttackerHitStop = true;
 			}
-			DamageSpec.Data->SetSetByCallerMagnitude(SetByCaller_Damage, DamageAmount);
-		}
-		// An instant effect blocked by the GE's target tag requirements returns a handle that was not applied.
-		const FActiveGameplayEffectHandle Applied = GetAbilitySystemComponentFromActorInfo()->ApplyGameplayEffectSpecToTarget(*DamageSpec.Data.Get(), TargetASC);
-		if (Applied.WasSuccessfullyApplied())
-		{
-			DamagedActors.Add(Target);
-			if (Cast<AProjectRCharacterBase>(Target))
-			{
-				DamagedHits.Add(Hit);
-			}
-		}
-		const FString Result = Applied.WasSuccessfullyApplied() ? FString(TEXT("applied"))
-			: FString::Printf(TEXT("ignored (%s)"), TargetASC->HasMatchingGameplayTag(State_Dodge) ? TEXT("Dodge")
-				: TargetASC->HasMatchingGameplayTag(Status_Invincible) ? TEXT("Invincible") : TEXT("other"));
-		UE_LOG(LogProjectRAbility, Log, TEXT("%s hit %s: damage %g %s"), *Avatar->GetName(), *Target->GetName(), DamageAmount, *Result);
+		});
 	}
-	PlayHitFeedback(DamagedHits, bPlayHitStop);
 	return DamagedActors;
 }
 
@@ -149,52 +141,6 @@ const FProjectRHitFeedbackRow* UProjectRGameplayAbility::FindHitFeedback(FName& 
 		Row = Table->FindRow<FProjectRHitFeedbackRow>(OutRowName, TEXT("HitFeedback"), false);
 	}
 	return Row;
-}
-
-void UProjectRGameplayAbility::PlayHitFeedback(TConstArrayView<FHitResult> DamagedHits, bool bPlayHitStop)
-{
-	if (DamagedHits.IsEmpty()) { return; }
-	FName Grade;
-	const FProjectRHitFeedbackRow* Row = FindHitFeedback(Grade);
-	if (!Row) { return; }
-	FProjectRHitFeedbackRow LocalFeedback;
-	if (!bPlayHitStop)
-	{
-		LocalFeedback = *Row;
-		LocalFeedback.HitStopTime = 0.f;
-		Row = &LocalFeedback;
-	}
-	const AActor* Avatar = GetAvatarActorFromActorInfo();
-	int32 TargetCount = 0;
-	FVector SoundLocation = FVector::ZeroVector;
-	for (const FHitResult& Hit : DamagedHits)
-	{
-		AProjectRCharacterBase* Target = Cast<AProjectRCharacterBase>(Hit.GetActor());
-		if (IsValid(Target))
-		{
-			if (TargetCount == 0)
-			{
-				SoundLocation = Target->GetActorLocation();
-			}
-			Target->ReceiveHitFeedback(*Row, Avatar, Hit);
-			++TargetCount;
-		}
-	}
-	if (IsActive() && Row->HitStopTime > 0.f)
-	{
-		if (const AProjectRCharacterBase* AvatarCharacter = Cast<AProjectRCharacterBase>(Avatar))
-		{
-			AvatarCharacter->GetHitFeedbackComponent()->StartHitStop(Row->HitStopTime);
-			bStartedAttackerHitStop = true;
-		}
-	}
-	if (TargetCount > 0 && Row->HitSound)
-	{
-		UGameplayStatics::PlaySoundAtLocation(this, Row->HitSound.Get(), SoundLocation);
-		UE_LOG(LogProjectRFeedback, Verbose, TEXT("Hit sound on %s: sound %s, location %s"),
-			*GetNameSafe(Avatar), *GetNameSafe(Row->HitSound.Get()), *SoundLocation.ToString());
-	}
-	UE_LOG(LogProjectRFeedback, Log, TEXT("%s hit feedback: grade %s, targets %d"), *GetNameSafe(Avatar), *Grade.ToString(), TargetCount);
 }
 
 UProjectRGameplayAbility::UProjectRGameplayAbility()

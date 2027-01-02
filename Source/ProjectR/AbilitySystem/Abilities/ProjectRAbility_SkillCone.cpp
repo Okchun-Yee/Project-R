@@ -4,6 +4,13 @@
 #include "Engine/HitResult.h"
 #include "Engine/World.h"
 
+FProjectRAimShape UProjectRAbility_SkillCone::GetAimShape() const
+{
+	const TOptional<FProjectRSkillRow> Values = GetCurrentFinalValues();
+	if (!Values.IsSet()) { return {}; }
+	return {EProjectRAimShape::Cone, Values->Range * Values->SizeScale, Values->Angle};
+}
+
 void UProjectRAbility_SkillCone::OnHitWindowBegin()
 {
 	Super::OnHitWindowBegin();

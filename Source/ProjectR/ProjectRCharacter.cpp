@@ -15,7 +15,7 @@
 #include "ProjectRGameplayTags.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Camera/CameraComponent.h"
-#include "Components/DecalComponent.h"
+#include "Combat/ProjectRAimIndicatorComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -32,6 +32,9 @@ AProjectRCharacter::AProjectRCharacter()
 	SkillModifierComponent = CreateDefaultSubobject<UProjectRSkillModifierComponent>(TEXT("SkillModifierComponent"));
 
 	MoveCommandComponent = CreateDefaultSubobject<UProjectRMoveCommandComponent>(TEXT("MoveCommandComponent"));
+
+	AimIndicatorComponent = CreateDefaultSubobject<UProjectRAimIndicatorComponent>(TEXT("AimIndicatorComponent"));
+	AimIndicatorComponent->SetupAttachment(GetRootComponent());
 
 	// Set size for player capsule
 	GetCapsuleComponent()->InitCapsuleSize(42.f, 96.0f);

@@ -85,6 +85,8 @@ public:
 
 protected:
 
+	virtual void PlayerTick(float DeltaTime) override;
+
 	/** Initialize input bindings */
 	virtual void SetupInputComponent() override;
 

@@ -12,6 +12,7 @@ class PROJECTR_API UProjectRAbility_SkillCharge : public UProjectRAbility_Skill
 {
 	GENERATED_BODY()
 protected:
+	virtual FProjectRAimShape GetAimShape() const override;
 	virtual void StartCastActionPhase() override;
 	virtual void OnActionPhaseFinished() override;
 	virtual void ResetRuntimeState() override;
@@ -34,6 +35,7 @@ protected:
 	bool bDrawHitArea = false;
 
 private:
+	float GetScaledHitRadius(const FProjectRSkillRow& Values) const { return FMath::Max(0.f, HitRadius * Values.SizeScale); }
 	UFUNCTION()
 	void OnMovementUpdated(float DeltaSeconds, FVector OldLocation, FVector OldVelocity);
 	UFUNCTION()

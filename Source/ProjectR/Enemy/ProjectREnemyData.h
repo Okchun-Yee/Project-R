@@ -29,6 +29,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category="AI", meta=(ClampMin="0"))
 	float LoseRadius = 0.f;
 
+	// Seconds to pursue an attacker regardless of distance. Zero disables pursuit on hit.
+	UPROPERTY(EditDefaultsOnly, Category="AI", meta=(ClampMin="0"))
+	float HitChaseDuration = 5.f;
+
 	// Distance in cm; zero disables attacks. Must not exceed the attack ability's range.
 	UPROPERTY(EditDefaultsOnly, Category="AI", meta=(ClampMin="0"))
 	float AttackRange = 0.f;

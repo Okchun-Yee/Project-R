@@ -14,7 +14,7 @@ class PROJECTR_API UProjectRAbility_SkillLeap : public UProjectRAbility_Skill
 {
 	GENERATED_BODY()
 protected:
-	virtual void ActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilityActivationInfo ActivationInfo, const FGameplayEventData* TriggerEventData) override;
+	virtual FProjectRAimShape GetAimShape() const override;
 	virtual void StartCastActionPhase() override;
 	virtual void OnActionPhaseFinished() override;
 	virtual void ResetRuntimeState() override;
@@ -36,8 +36,7 @@ protected:
 	bool bDrawHitArea = false;
 
 private:
-	UFUNCTION()
-	void CaptureConfirm(FGameplayEventData Payload);
+	float GetScaledImpactRadius(const FProjectRSkillRow& Values) const { return FMath::Max(0.f, ImpactRadius * Values.SizeScale); }
 	UFUNCTION()
 	void OnLeapFinished();
 	void OnLeapTimeout();
@@ -49,7 +48,6 @@ private:
 	TObjectPtr<UCapsuleComponent> LeapCapsule;
 	UPROPERTY(Transient)
 	TObjectPtr<UAbilityTask_ApplyRootMotionJumpForce> MovementTask;
-	TOptional<FVector> ConfirmPoint;
 	FTimerHandle LeapTimeout;
 	ECollisionResponse SavedPawnResponse = ECR_Block;
 	bool bLeaping = false;

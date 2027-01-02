@@ -10,6 +10,7 @@ class PROJECTR_API UProjectRAbility_SkillCone : public UProjectRAbility_Skill
 	GENERATED_BODY()
 
 protected:
+	virtual FProjectRAimShape GetAimShape() const override;
 	virtual void OnHitWindowBegin() override;
 
 	// Zero keeps damage-only cones from displacing their targets.

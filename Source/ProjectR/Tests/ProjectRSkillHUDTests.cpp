@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "ProjectRGameplayTags.h"
 #include "Tests/Support/ProjectRTestWidgets.h"
+#include "Tests/Support/ProjectRTestSkills.h"
 #include "Tests/Support/ProjectRTestWorld.h"
 
 namespace ProjectRSkillHUDTests
@@ -42,12 +43,12 @@ struct FFixture
 	}
 
 	// Same spec setup as UProjectRGameplayAbility::ApplyCooldown.
-	void ApplyCooldown(FGameplayTag Tag, float Duration)
+	FActiveGameplayEffectHandle ApplyCooldown(FGameplayTag Tag, float Duration)
 	{
 		FGameplayEffectSpec Spec(GetDefault<UProjectRGameplayEffect_Cooldown>(), ASC->MakeEffectContext(), 1.f);
 		Spec.SetSetByCallerMagnitude(SetByCaller_Cooldown, Duration);
 		Spec.DynamicGrantedTags.AddTag(Tag);
-		ASC->ApplyGameplayEffectSpecToSelf(Spec);
+		return ASC->ApplyGameplayEffectSpecToSelf(Spec);
 	}
 
 	void ApplyShout(float Duration)
@@ -199,6 +200,37 @@ bool FProjectRSkillHUDRebindTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Unbound slot"), Slot->GetDisplayedText(), FString());
 	TestEqual(TEXT("Unbound dodge"), Dodge->GetVisibility(), ESlateVisibility::Collapsed);
 	TestEqual(TEXT("Unbound passive is dim"), Passive->GetRenderOpacity(), 0.35f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectRSkillHUDReductionTest, "ProjectR.UI.SkillHUD.TimeReduced", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FProjectRSkillHUDReductionTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectRSkillHUDTests;
+	FFixture F;
+	auto* Icon = NewObject<UProjectRTestReductionIcon>(&F.World.Get());
+	Icon->Watch(Cooldown_Skill_Q);
+	Icon->SetAbilitySystem(F.ASC);
+	const auto First = F.ApplyCooldown(Cooldown_Skill_Q, 5.f);
+	Icon->Refresh();
+	F.World.Advance(0.6f);
+	Icon->Refresh();
+	TestEqual(TEXT("Normal passage of game time"), Icon->Reductions, 0);
+	F.ASC->ModifyActiveEffectStartTime(First, -1.f);
+	Icon->Refresh();
+	Icon->Refresh();
+	TestEqual(TEXT("One event for one reduction"), Icon->Reductions, 1);
+	F.ASC->RemoveActiveGameplayEffect(First);
+	F.ApplyCooldown(Cooldown_Skill_Q, 0.5f);
+	Icon->Refresh();
+	F.World.Advance(0.6f);
+	Icon->Refresh();
+	TestEqual(TEXT("Replacement and natural expiry"), Icon->Reductions, 1);
+	const auto Last = F.ApplyCooldown(Cooldown_Skill_Q, 0.5f);
+	Icon->Refresh();
+	F.ASC->RemoveActiveGameplayEffect(Last);
+	Icon->Refresh();
+	TestEqual(TEXT("Reduced to ready"), Icon->Reductions, 2);
 	return true;
 }
 #endif

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "ActiveGameplayEffectHandle.h"
 #include "GameplayTagContainer.h"
 #include "ProjectRTimedIconWidget.generated.h"
 
@@ -21,6 +22,9 @@ public:
 	void Refresh();
 
 protected:
+	UFUNCTION(BlueprintImplementableEvent)
+	void OnTimeReduced();
+
 	UPROPERTY(EditAnywhere, Category="UI", meta=(Categories="Cooldown,Status"))
 	FGameplayTag EffectTag;
 
@@ -50,5 +54,7 @@ private:
 	int32 DisplayedSeconds = INDEX_NONE;
 
 	// Returns false and zeros when no matching effect has time left.
-	bool ReadRemainingTime(float& OutRemaining, float& OutDuration) const;
+	bool ReadRemainingTime(float Now, float& OutRemaining, float& OutDuration, FActiveGameplayEffectHandle& OutHandle) const;
+	FActiveGameplayEffectHandle PreviousHandle;
+	float PreviousEndTime = 0.f;
 };

@@ -4,7 +4,6 @@
 #include "Abilities/Tasks/AbilityTask_WaitGameplayEvent.h"
 #include "ProjectRGameplayTags.h"
 #include "AbilitySystem/ProjectRSkillModifierComponent.h"
-#include "AbilitySystemGlobals.h"
 #include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -15,6 +14,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "NavigationSystem.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
@@ -40,6 +40,11 @@ void UProjectRAbility_Skill::ActivateAbility(const FGameplayAbilitySpecHandle Ha
 		return;
 	}
 	bAiming = true;
+	if (AActor* Avatar = GetAvatarActorFromActorInfo())
+	{
+		AimIndicator = Avatar->FindComponentByClass<UProjectRAimIndicatorComponent>();
+		if (AimIndicator.IsValid()) { AimIndicator->BeginAim(this, GetAimShape()); }
+	}
 	AddDirectTag(State_Aiming);
 	UAbilityTask_WaitGameplayEvent* Confirm = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, Event_Input_Confirm, nullptr, false, true);
 	Confirm->EventReceived.AddDynamic(this, &UProjectRAbility_Skill::OnConfirm);
@@ -47,6 +52,39 @@ void UProjectRAbility_Skill::ActivateAbility(const FGameplayAbilitySpecHandle Ha
 	UAbilityTask_WaitGameplayEvent* Cancel = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, Event_Input_Cancel, nullptr, false, true);
 	Cancel->EventReceived.AddDynamic(this, &UProjectRAbility_Skill::OnCancel);
 	Cancel->ReadyForActivation();
+}
+
+TOptional<FVector> UProjectRAbility_Skill::GetLiveAimLocation() const
+{
+	const UProjectRAimIndicatorComponent* Indicator = AimIndicator.Get();
+	return Indicator && Indicator->IsAimingFor(this) ? Indicator->GetAimLocation() : TOptional<FVector>();
+}
+
+FVector UProjectRAbility_Skill::ResolveGroundPoint(const FVector& Start, float Range, float SearchExtent, bool& bInPlace, bool& bProjected) const
+{
+	FVector Offset = GetConfirmedLocation().Get(Start) - Start;
+	Offset.Z = 0.f;
+	bInPlace = Offset.IsNearlyZero();
+	const FVector Point = Start + Offset.GetClampedToMaxSize(FMath::Max(0.f, Range));
+	// Never move an in-place cast to a nearby nav edge.
+	bProjected = false;
+	if (bInPlace) { return Point; }
+	return ProjectGroundPoint(Point, SearchExtent, bProjected);
+}
+
+FVector UProjectRAbility_Skill::ProjectGroundPoint(const FVector& Point, float SearchExtent, bool& bProjected) const
+{
+	UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(GetWorld());
+	FNavLocation Projected;
+	bProjected = Navigation && Navigation->ProjectPointToNavigation(Point, Projected, FVector(FMath::Max(0.f, SearchExtent)));
+	return bProjected ? Projected.Location : Point;
+}
+
+void UProjectRAbility_Skill::EndAim()
+{
+	if (AimIndicator.IsValid()) { AimIndicator->EndAim(this); }
+	AimIndicator.Reset();
+	bAiming = false;
 }
 
 void UProjectRAbility_Skill::RestoreCastMoveSpeed()
@@ -63,11 +101,13 @@ void UProjectRAbility_Skill::ResetRuntimeState()
 	StopCastVfx();
 	StopCastSound();
 	Super::ResetRuntimeState();
+	SkillHitState.Reset();
 	ActiveValues.Reset();
+	ConfirmedLocation.Reset();
 	ActiveOnHitEffects.Reset();
 	ActiveTrailScale = 1.f;
 	ActiveEffectScale = 1.f;
-	bAiming = false;
+	EndAim();
 	bCommitted = false;
 }
 
@@ -78,12 +118,13 @@ void UProjectRAbility_Skill::OnConfirm(FGameplayEventData Payload)
 		UE_LOG(LogProjectRAbility, Log, TEXT("Confirm ignored while casting %s"), *GetClass()->GetName());
 		return;
 	}
-	ConfirmCast(&Payload);
+	HandleConfirm(Payload);
 }
 
-void UProjectRAbility_Skill::ConfirmCast(const FGameplayEventData* Payload)
+bool UProjectRAbility_Skill::CommitSkill()
 {
-	// Commit and hit windows must share the values at the confirmation click.
+	// Commit and hit windows share one snapshot, even when charging commits early.
+	if (bCommitted) { return true; }
 	ActiveValues = GetCurrentFinalValues();
 	ActiveOnHitEffects.Reset();
 	ActiveTrailScale = 1.f;
@@ -111,10 +152,22 @@ void UProjectRAbility_Skill::ConfirmCast(const FGameplayEventData* Payload)
 	if (!CommitAbility(CurrentSpecHandle, CurrentActorInfo, CurrentActivationInfo))
 	{
 		EndAbilityWithReason(EProjectRAbilityEndReason::Failed, TEXT("Commit failed"));
-		return;
+		return false;
+	}
+	if (CooldownTag == Cooldown_Skill_Q || CooldownTag == Cooldown_Skill_W || CooldownTag == Cooldown_Skill_E)
+	{
+		SkillHitState = MakeShared<FProjectRSkillHitState>();
+		SkillHitState->CooldownTag = CooldownTag;
 	}
 	bCommitted = true;
-	bAiming = false;
+	return IsActive();
+}
+
+void UProjectRAbility_Skill::ConfirmCast(const FGameplayEventData* Payload, TOptional<FVector> FallbackLocation)
+{
+	if (!CommitSkill()) { return; }
+	const AActor* Avatar = GetAvatarActorFromActorInfo();
+	EndAim();
 	// Add the next state first so observers never see an idle gap during this transition.
 	AddDirectTag(State_Casting);
 	RemoveDirectTag(State_Aiming);
@@ -137,8 +190,10 @@ void UProjectRAbility_Skill::ConfirmCast(const FGameplayEventData* Payload)
 	FVector Location;
 	if (Payload && GetEventLocation(*Payload, Location))
 	{
-		FacePoint(Location);
+		FallbackLocation = Location;
 	}
+	ConfirmedLocation = FallbackLocation;
+	if (ConfirmedLocation.IsSet()) { FacePoint(*ConfirmedLocation); }
 	OnCastConfirmed();
 	if (IsActive())
 	{
@@ -243,33 +298,35 @@ TArray<FHitResult> UProjectRAbility_Skill::FindTargetsInArea(const FVector& Orig
 	return Hits;
 }
 
-void UProjectRAbility_Skill::ApplyOnHitEffects(TConstArrayView<AActor*> DamagedActors)
+void UProjectRAbility_Skill::AddOnHitSpecs(FProjectRDamagePayload& Payload)
 {
-	UAbilitySystemComponent* SourceASC = GetAbilitySystemComponentFromActorInfo();
-	if (!SourceASC) { return; }
-	for (AActor* Target : DamagedActors)
+	for (const FProjectRSkillOnHitEffect& Entry : ActiveOnHitEffects)
 	{
-		if (!IsValid(Target)) { continue; }
-		UAbilitySystemComponent* TargetASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Target);
-		if (!TargetASC) { continue; }
-		for (const FProjectRSkillOnHitEffect& Entry : ActiveOnHitEffects)
+		FGameplayEffectSpecHandle Spec = MakeOutgoingGameplayEffectSpec(Entry.Effect, GetAbilityLevel());
+		if (Spec.IsValid())
 		{
-			bool bApplied = false;
-			// An earlier on-hit effect may have killed this target.
-			if (!IsDead(Target))
-			{
-				FGameplayEffectSpecHandle Spec = MakeOutgoingGameplayEffectSpec(Entry.Effect, GetAbilityLevel());
-				if (Spec.IsValid())
-				{
-					Spec.Data->SetSetByCallerMagnitude(SetByCaller_Damage, Entry.Magnitude);
-					Spec.Data->AddDynamicAssetTag(Damage_Extra);
-					bApplied = SourceASC->ApplyGameplayEffectSpecToTarget(*Spec.Data.Get(), TargetASC).WasSuccessfullyApplied();
-				}
-			}
-			UE_LOG(LogProjectRAbility, Log, TEXT("Skill on-hit %s: effect %s, magnitude %g %s"),
-				*GetNameSafe(Target), *GetNameSafe(Entry.Effect.Get()), Entry.Magnitude, bApplied ? TEXT("applied") : TEXT("ignored"));
+			Spec.Data->SetSetByCallerMagnitude(SetByCaller_Damage, Entry.Magnitude);
+			Spec.Data->AddDynamicAssetTag(Damage_Extra);
+			Payload.OnHitSpecs.Add(Spec);
 		}
 	}
+}
+
+FProjectRDamagePayload UProjectRAbility_Skill::MakeDamagePayload(float DamageAmount)
+{
+	FProjectRDamagePayload Payload = Super::MakeDamagePayload(DamageAmount);
+	AddOnHitSpecs(Payload);
+	return Payload;
+}
+
+void UProjectRAbility_Skill::ApplyOnHitEffects(TConstArrayView<AActor*> DamagedActors)
+{
+	if (DamagedActors.IsEmpty() || ActiveOnHitEffects.IsEmpty()) { return; }
+	FProjectRDamagePayload Payload;
+	Payload.SourceASC = GetAbilitySystemComponentFromActorInfo();
+	if (!Payload.SourceASC.IsValid()) { return; }
+	AddOnHitSpecs(Payload);
+	Payload.ApplyOnHitEffects(DamagedActors);
 }
 
 void UProjectRAbility_Skill::OnHitWindowBegin()
@@ -321,6 +378,7 @@ void UProjectRAbility_Skill::EndAbility(const FGameplayAbilitySpecHandle Handle,
 {
 	if (IsEndAbilityValid(Handle, ActorInfo) && ScopeLockCount == 0)
 	{
+		EndAim();
 		RestoreCastMoveSpeed();
 		StopTrail();
 		StopCastVfx();

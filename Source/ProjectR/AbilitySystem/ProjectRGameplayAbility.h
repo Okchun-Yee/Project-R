@@ -2,12 +2,12 @@
 
 #include "CoreMinimal.h"
 #include "Abilities/GameplayAbility.h"
+#include "Combat/ProjectRDamagePayload.h"
 #include "Engine/DataTable.h"
 #include "ProjectRGameplayAbility.generated.h"
 
 class UAnimMontage;
 struct FHitResult;
-struct FProjectRHitFeedbackRow;
 
 enum class EProjectRAbilityEndReason : uint8 { Finished, Canceled, Failed };
 
@@ -33,6 +33,9 @@ protected:
 	void FacePoint(const FVector& Point);
 	// Reads the first location target datum; failure leaves OutLocation unchanged.
 	static bool GetEventLocation(const FGameplayEventData& Payload, FVector& OutLocation);
+	TSharedPtr<FProjectRSkillHitState> SkillHitState;
+	// Capture before ending the ability. Later activations reuse this same instance.
+	virtual FProjectRDamagePayload MakeDamagePayload(float DamageAmount);
 	// Returns each successfully damaged actor once; only character hits receive feedback.
 	TArray<AActor*> ApplyDamageToHits(TConstArrayView<FHitResult> Hits, float DamageAmount, bool bPlayHitStop = true);
 
@@ -40,7 +43,6 @@ protected:
 	FDataTableRowHandle HitFeedback;
 
 	const FProjectRHitFeedbackRow* FindHitFeedback(FName& OutRowName);
-	void PlayHitFeedback(TConstArrayView<FHitResult> DamagedHits, bool bPlayHitStop);
 
 	virtual float GetCooldownDuration() const;
 
@@ -73,6 +75,9 @@ protected:
 	void EndAbilityWithReason(EProjectRAbilityEndReason Reason, const TCHAR* Detail);
 
 private:
+	FGameplayEffectSpecHandle MakeDamageSpec(float DamageAmount);
+	void CaptureFeedback(FProjectRDamagePayload& Payload);
+
 	// Configuration warnings persist across activations of this instance.
 	bool bHitFeedbackWarningLogged = false;
 	bool bStartedAttackerHitStop = false;

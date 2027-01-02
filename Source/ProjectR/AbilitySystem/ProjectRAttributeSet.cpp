@@ -13,6 +13,7 @@ UProjectRAttributeSet::UProjectRAttributeSet()
 {
 	InitBaseDamageRate(1.f);
 	InitAttackSpeedRate(1.f);
+	InitSkillHitCooldownReduction(0.f);
 	InitFrontDamageTaken(1.f);
 	InitCastSuperArmorHealthRatio(0.f);
 }
@@ -50,7 +51,8 @@ void UProjectRAttributeSet::PreAttributeChange(const FGameplayAttribute& Attribu
 	{
 		NewValue = FMath::Max(0.01f, NewValue);
 	}
-	else if (Attribute == GetFrontDamageTakenAttribute() || Attribute == GetBaseDamageRateAttribute())
+	else if (Attribute == GetFrontDamageTakenAttribute() || Attribute == GetBaseDamageRateAttribute()
+		|| Attribute == GetSkillHitCooldownReductionAttribute())
 	{
 		NewValue = FMath::Max(0.f, NewValue);
 	}

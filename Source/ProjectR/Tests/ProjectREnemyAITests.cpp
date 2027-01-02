@@ -5,6 +5,8 @@
 #include "AI/StateTree/ProjectRStateTreeTask_ActivateAttack.h"
 #include "AbilitySystem/ProjectRAbilitySet.h"
 #include "AbilitySystem/ProjectRAbilitySystemComponent.h"
+#include "AbilitySystem/Effects/ProjectRGameplayEffect_Damage.h"
+#include "AbilitySystem/Effects/ProjectRGameplayEffect_Weaken.h"
 #include "Components/StateTreeAIComponent.h"
 #include "Enemy/ProjectREnemyData.h"
 #include "Engine/Engine.h"
@@ -83,6 +85,85 @@ struct FFixture
 		return Cast<UProjectRTestEnemyAttack>(ASC->FindAbilitySpecFromClass(UProjectRTestEnemyAttack::StaticClass())->GetPrimaryInstance());
 	}
 };
+}
+
+IMPLEMENT_COMPLEX_AUTOMATION_TEST(FProjectREnemyHitChaseTest, "ProjectR.EnemyAI.HitChase", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+void FProjectREnemyHitChaseTest::GetTests(TArray<FString>& Names, TArray<FString>& Commands) const
+{
+	const TArray<FString> Cases = {TEXT("Expires"), TEXT("Refresh"), TEXT("Retained"), TEXT("Weaken"),
+		TEXT("ZeroDuration"), TEXT("Passive"), TEXT("DeadAttacker"), TEXT("Unpossess")};
+	Names.Append(Cases);
+	Commands.Append(Cases);
+}
+
+bool FProjectREnemyHitChaseTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectREnemyAITests;
+	FFixture F;
+	F.MovePlayer(600.f);
+	F.EnableDetection();
+	TestFalse(TEXT("Outside normal acquisition"), F.Controller->HasTarget());
+	TestEqual(TEXT("Default chase seconds"), F.Data->HitChaseDuration, 5.f);
+	F.Data->HitChaseDuration = Parameters == TEXT("ZeroDuration") ? 0.f : 0.2f;
+	if (Parameters == TEXT("Passive")) { F.Data->DetectionRadius = 0.f; }
+	UAbilitySystemComponent* Source = F.Player->GetAbilitySystemComponent();
+	const bool bWeaken = Parameters == TEXT("Weaken");
+	auto Apply = [&]()
+	{
+		UClass* Effect = bWeaken ? UProjectRGameplayEffect_Weaken::StaticClass() : UProjectRGameplayEffect_Damage::StaticClass();
+		FGameplayEffectSpecHandle Spec = Source->MakeOutgoingSpec(Effect, 1.f, Source->MakeEffectContext());
+		if (bWeaken)
+		{
+			Spec.Data->SetSetByCallerMagnitude(SetByCaller_Duration, 3.f);
+			Spec.Data->SetSetByCallerMagnitude(SetByCaller_BaseDamageRate, 0.8f);
+		}
+		else { Spec.Data->SetSetByCallerMagnitude(SetByCaller_Damage, 1.f); }
+		TestTrue(TEXT("Effect applied"), Source->ApplyGameplayEffectSpecToTarget(*Spec.Data.Get(), F.ASC).WasSuccessfullyApplied());
+		F.Controller->UpdateTarget();
+	};
+	Apply();
+	if (bWeaken || Parameters == TEXT("ZeroDuration") || Parameters == TEXT("Passive"))
+	{
+		TestFalse(TEXT("No chase"), F.Controller->HasTarget());
+		return true;
+	}
+	TestEqual(TEXT("Hit acquires distant attacker"), F.Controller->GetTarget(), static_cast<AActor*>(F.Player));
+	TestFalse(TEXT("Chasing does not extend attack range"), F.Controller->IsInAttackRange());
+	if (Parameters == TEXT("DeadAttacker"))
+	{
+		Source->AddLooseGameplayTag(State_Dead);
+		F.Controller->UpdateTarget();
+		Source->RemoveLooseGameplayTag(State_Dead);
+	}
+	else if (Parameters == TEXT("Unpossess"))
+	{
+		F.Controller->UnPossess();
+		F.Controller->Possess(F.Enemy);
+	}
+	else
+	{
+		F.TestWorld.Advance(0.12f);
+		F.Controller->UpdateTarget();
+		TestTrue(TEXT("Still chasing before expiry"), F.Controller->HasTarget());
+		if (Parameters == TEXT("Refresh")) { Apply(); }
+		if (Parameters == TEXT("Retained")) { F.MovePlayer(150.f); }
+		F.TestWorld.Advance(0.12f);
+		F.Controller->UpdateTarget();
+		if (Parameters == TEXT("Refresh"))
+		{
+			TestTrue(TEXT("Second hit extends original deadline"), F.Controller->HasTarget());
+			F.TestWorld.Advance(0.12f);
+		}
+		if (Parameters == TEXT("Retained"))
+		{
+			TestTrue(TEXT("Uses lose radius after expiry"), F.Controller->HasTarget());
+			F.MovePlayer(201.f);
+		}
+	}
+	F.Controller->UpdateTarget();
+	TestFalse(TEXT("Chase ended outside lose radius"), F.Controller->HasTarget());
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectREnemyAIDefaultsTest, "ProjectR.EnemyAI.Defaults", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -43,6 +43,11 @@ public:
 	FGameplayAttributeData AttackSpeedRate;
 	PROJECTR_ATTRIBUTE_ACCESSORS(UProjectRAttributeSet, AttackSpeedRate)
 
+	// Seconds removed from other skill cooldowns on the first damaging hit of a cast.
+	UPROPERTY(VisibleAnywhere, Category="Attributes")
+	FGameplayAttributeData SkillHitCooldownReduction;
+	PROJECTR_ATTRIBUTE_ACCESSORS(UProjectRAttributeSet, SkillHitCooldownReduction)
+
 	static float ReadBaseDamageRate(const UAbilitySystemComponent* ASC);
 	static float ReadAttackSpeedRate(const UAbilitySystemComponent* ASC);
 

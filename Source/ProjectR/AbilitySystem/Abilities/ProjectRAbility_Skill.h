@@ -4,6 +4,7 @@
 #include "AbilitySystem/ProjectRGameplayAbility.h"
 #include "AbilitySystem/ProjectRSkillData.h"
 #include "AbilitySystem/ProjectRSkillModifierComponent.h"
+#include "Combat/ProjectRAimIndicatorComponent.h"
 #include "ProjectRAbility_Skill.generated.h"
 
 class UCharacterMovementComponent;
@@ -23,7 +24,16 @@ public:
 	bool WasCommittedThisActivation() const { return bCommitted; }
 
 protected:
-	void ConfirmCast(const FGameplayEventData* Payload);
+	virtual FProjectRAimShape GetAimShape() const { return {}; }
+	TOptional<FProjectRSkillRow> GetCurrentFinalValues() const;
+	TOptional<FVector> GetLiveAimLocation() const;
+
+	const TOptional<FVector>& GetConfirmedLocation() const { return ConfirmedLocation; }
+	FVector ResolveGroundPoint(const FVector& Start, float Range, float SearchExtent, bool& bInPlace, bool& bProjected) const;
+	FVector ProjectGroundPoint(const FVector& Point, float SearchExtent, bool& bProjected) const;
+	virtual void HandleConfirm(const FGameplayEventData& Payload) { ConfirmCast(&Payload); }
+	bool CommitSkill();
+	void ConfirmCast(const FGameplayEventData* Payload, TOptional<FVector> FallbackLocation = {});
 	virtual void OnCastConfirmed() {}
 	// Separate from confirmation so fixed-duration skills can own their animation lifetime.
 	virtual void StartCastActionPhase();
@@ -44,6 +54,7 @@ protected:
 	// ApplyDamageToHits skips duplicate actors and invalid targets.
 	TArray<FHitResult> FindTargetsInArea(const FVector& Origin, const FVector& Forward, float Radius, float AngleDegrees) const;
 
+	virtual FProjectRDamagePayload MakeDamagePayload(float DamageAmount) override;
 	void ApplyOnHitEffects(TConstArrayView<AActor*> DamagedActors);
 	// Skills whose Range measures travel distance return false.
 	virtual bool DoesRangeScaleTrail() const { return true; }
@@ -125,6 +136,7 @@ protected:
 	float CastDuration = 0.5f;
 
 private:
+	void AddOnHitSpecs(FProjectRDamagePayload& Payload);
 	void RestoreCastMoveSpeed();
 	UPROPERTY(Transient)
 	TObjectPtr<UCharacterMovementComponent> CastMovement;
@@ -132,10 +144,13 @@ private:
 
 	bool ShouldGrantCastSuperArmor() const;
 	const FProjectRSkillRow* FindSkillRow() const;
-	TOptional<FProjectRSkillRow> GetCurrentFinalValues() const;
+	void EndAim();
+	UPROPERTY(Transient)
+	TWeakObjectPtr<UProjectRAimIndicatorComponent> AimIndicator;
 	// Stops only the trail; unlike OnHitWindowEnd it runs no subclass hit-window logic.
 	void StopTrail();
 	TOptional<FProjectRSkillRow> ActiveValues;
+	TOptional<FVector> ConfirmedLocation;
 	UPROPERTY(Transient)
 	TArray<FProjectRSkillOnHitEffect> ActiveOnHitEffects;
 	UPROPERTY(Transient)

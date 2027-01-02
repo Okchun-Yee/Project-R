@@ -144,6 +144,34 @@ FGameplayTag IntentTag(EIntent Intent)
 }
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FProjectRChargeMoveTest, "ProjectR.Combat.SkillCharged.Move",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FProjectRChargeMoveTest::RunTest(const FString& Parameters)
+{
+	using namespace ProjectRInputRouterTests;
+	FFixture F;
+	const auto Handle = F.ASC->GiveAbility(FGameplayAbilitySpec(UProjectRTestChargedProjectile::StaticClass(), 1));
+	auto* Skill = CastChecked<UProjectRTestChargedProjectile>(F.ASC->FindAbilitySpecFromHandle(Handle)->GetPrimaryInstance());
+	Skill->Configure();
+	if (!TestTrue(TEXT("Aim Q"), F.ASC->TryActivateAbility(Handle))) { return false; }
+	AddExpectedError(TEXT("UNavigationSystemV1::SimpleMoveToActor called for NavSys:None"), EAutomationExpectedErrorFlags::Contains, 2);
+	F.Move->RequestMoveTo(F.Location);
+	TestEqual(TEXT("Already moving"), F.Move->GetMoveState(), EProjectRMoveState::Move);
+	F.Input(EIntent::Attack);
+	TestEqual(TEXT("Charge stops movement"), F.Move->GetMoveState(), EProjectRMoveState::Idle);
+	TestTrue(TEXT("Charging"), Skill->IsCharging());
+	TestFalse(TEXT("Confirm is not held attack"), F.Router->IsAttackHeld());
+	TestEqual(TEXT("Movement blocked"), F.Move->RequestMoveTo(F.Location), EProjectRMoveRequestResult::Blocked);
+	TestTrue(TEXT("Move cancels and passes"), F.Input(EIntent::Move));
+	TestFalse(TEXT("Charge ended"), Skill->IsActive());
+	TestFalse(TEXT("No cooldown"), F.ASC->HasMatchingGameplayTag(Cooldown_Skill_Q));
+	F.Input(EIntent::AttackReleased);
+	F.Advance(0.6f);
+	TestEqual(TEXT("No repeated attack"), F.Count(Event_Input_BasicAttack), 0);
+	return true;
+}
+
 IMPLEMENT_COMPLEX_AUTOMATION_TEST(FProjectRInputRouterTest, "ProjectR.Input.Router", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 void FProjectRInputRouterTest::GetTests(TArray<FString>& OutBeautifiedNames, TArray<FString>& OutTestCommands) const
@@ -477,11 +505,13 @@ bool FProjectRInputRouterTest::RunTest(const FString& Parameters)
 		F.Events.Reset();
 		F.Input(EIntent::AttackReleased);
 		TestFalse(TEXT("Release clears held flag"), F.Router->IsAttackHeld());
-		TestEqual(TEXT("Release event only during basic attack"), F.Count(Event_Input_AttackReleased), Parameters == TEXT("AttackReleased") ? 1 : 0);
+		TestEqual(TEXT("Release during basic attack or idle"), F.Count(Event_Input_AttackReleased), Parameters == TEXT("AttackReleased") ? 1 : 0);
 	}
 	else if (Parameters == TEXT("ConfirmIsNotHeld"))
 	{
 		F.Start(EState::Aiming);
+		F.Input(EIntent::AttackReleased);
+		TestEqual(TEXT("Aiming forwards release"), F.Count(Event_Input_AttackReleased), 1);
 		F.Input(EIntent::Attack);
 		TestFalse(TEXT("Confirm never holds attack"), F.Router->IsAttackHeld());
 		F.Advance(0.6f);

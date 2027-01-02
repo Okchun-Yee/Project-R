@@ -9,6 +9,8 @@
 class UAbilitySystemComponent;
 class UProjectREnemyData;
 class UStateTreeAIComponent;
+struct FGameplayEffectSpec;
+struct FActiveGameplayEffectHandle;
 
 DECLARE_LOG_CATEGORY_EXTERN(LogProjectRAI, Log, All);
 
@@ -53,6 +55,8 @@ private:
 	void OnDeadTagChanged(FGameplayTag Tag, int32 NewCount);
 	void OnHitStunTagChanged(FGameplayTag Tag, int32 NewCount);
 	void UnregisterPawnTags();
+	void OnEffectApplied(UAbilitySystemComponent* Source, const FGameplayEffectSpec& Spec, FActiveGameplayEffectHandle Handle);
+	void ResetHitChase();
 	bool IsUsableTarget(AActor* Candidate) const;
 
 	UPROPERTY(VisibleAnywhere, Category="AI")
@@ -60,6 +64,12 @@ private:
 
 	UPROPERTY(Transient)
 	TWeakObjectPtr<AActor> Target;
+
+	UPROPERTY(Transient)
+	TWeakObjectPtr<AActor> HitAttacker;
+
+	double ChaseEndTime = 0.0;
+	FDelegateHandle EffectAppliedHandle;
 
 	UPROPERTY(Transient)
 	TWeakObjectPtr<UAbilitySystemComponent> RegisteredASC;

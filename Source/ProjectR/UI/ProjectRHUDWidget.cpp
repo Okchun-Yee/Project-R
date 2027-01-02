@@ -1,4 +1,6 @@
 #include "UI/ProjectRHUDWidget.h"
+#include "UI/ProjectRChargeGaugeWidget.h"
+#include "GameFramework/Pawn.h"
 #include "UI/ProjectRHealthBarWidget.h"
 #include "UI/ProjectRDamageNumberWidget.h"
 #include "UI/ProjectRPassiveIconWidget.h"
@@ -16,6 +18,7 @@ UProjectRHUDWidget::UProjectRHUDWidget(const FObjectInitializer& ObjectInitializ
 
 void UProjectRHUDWidget::SetPlayerAbilitySystem(UAbilitySystemComponent* InAbilitySystem)
 {
+	if (ChargeGauge) { ChargeGauge->SetAbilitySystem(InAbilitySystem); }
 	if (PlayerHealthBar) { PlayerHealthBar->SetAbilitySystem(InAbilitySystem); }
 	if (PassiveIcon) { PassiveIcon->SetAbilitySystem(InAbilitySystem); }
 	FindTimedIcons();
@@ -103,6 +106,23 @@ void UProjectRHUDWidget::PositionDamageNumber(UProjectRDamageNumberWidget& Numbe
 void UProjectRHUDWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	if (ChargeGauge)
+	{
+		ChargeGauge->Refresh();
+		if (ChargeGauge->GetVisibility() == ESlateVisibility::HitTestInvisible)
+		{
+			FVector2D Position;
+			const APawn* Player = GetOwningPlayerPawn();
+			if (Player && GetOwningPlayer() && UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
+				GetOwningPlayer(), Player->GetActorLocation(), Position, true))
+			{
+				Position += ChargeGaugeOffset / FMath::Max(UE_SMALL_NUMBER, UWidgetLayoutLibrary::GetViewportScale(this));
+				if (auto* CanvasSlot = Cast<UCanvasPanelSlot>(ChargeGauge->Slot)) { CanvasSlot->SetPosition(Position); }
+				else { ChargeGauge->SetRenderTranslation(Position); }
+			}
+			else { ChargeGauge->SetVisibility(ESlateVisibility::Collapsed); }
+		}
+	}
 	if (PassiveIcon) { PassiveIcon->Refresh(); }
 	for (UProjectRTimedIconWidget* Icon : TimedIcons)
 	{

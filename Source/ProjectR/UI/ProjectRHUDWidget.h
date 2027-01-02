@@ -7,6 +7,7 @@
 
 class UAbilitySystemComponent;
 class UProjectRHealthBarWidget;
+class UProjectRChargeGaugeWidget;
 class UCanvasPanel;
 class UProjectRDamageNumberWidget;
 class UProjectRPassiveIconWidget;
@@ -26,6 +27,12 @@ public:
 protected:
 	UPROPERTY(meta=(BindWidget))
 	TObjectPtr<UProjectRHealthBarWidget> PlayerHealthBar;
+
+	UPROPERTY(meta=(BindWidgetOptional))
+	TObjectPtr<UProjectRChargeGaugeWidget> ChargeGauge;
+
+	UPROPERTY(EditDefaultsOnly, Category="UI")
+	FVector2D ChargeGaugeOffset = FVector2D(48.f, 0.f);
 
 	UPROPERTY(meta=(BindWidgetOptional))
 	TObjectPtr<UProjectRPassiveIconWidget> PassiveIcon;

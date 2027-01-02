@@ -196,7 +196,7 @@ bool UProjectRInputRouterComponent::Route(EProjectRInputIntent Intent, const FVe
 		|| (Intent == EProjectRInputIntent::Move && State == EProjectRActionState::Dodge)
 		|| (Intent == EProjectRInputIntent::Attack && State == EProjectRActionState::Casting)
 		|| (Intent == EProjectRInputIntent::Dodge && State == EProjectRActionState::Dodge)
-		|| (Intent == EProjectRInputIntent::AttackReleased && State != EProjectRActionState::BasicAttack);
+		|| (Intent == EProjectRInputIntent::AttackReleased && State != EProjectRActionState::BasicAttack && State != EProjectRActionState::Aiming);
 	const TCHAR* Decision = bBuffer ? TEXT("buffer") : bIgnore ? TEXT("ignore")
 		: Intent == EProjectRInputIntent::Move && State == EProjectRActionState::BasicAttack ? TEXT("pending")
 		: Intent == EProjectRInputIntent::Move && State == EProjectRActionState::Aiming ? TEXT("cancel/pass")
@@ -204,7 +204,7 @@ bool UProjectRInputRouterComponent::Route(EProjectRInputIntent Intent, const FVe
 	UE_LOG(LogProjectR, Log, TEXT("Router %s state=%s decision=%s"), IntentName(Intent), *UEnum::GetValueAsString(State), Decision);
 	if (Intent == EProjectRInputIntent::AttackReleased)
 	{
-		if (State == EProjectRActionState::BasicAttack) { SendEvent(Event_Input_AttackReleased, Location, Target); }
+		if (!bIgnore) { SendEvent(Event_Input_AttackReleased, Location, Target); }
 		return false;
 	}
 	// Flush never refreshes a timestamp or turns a released buffered attack into a held input.
